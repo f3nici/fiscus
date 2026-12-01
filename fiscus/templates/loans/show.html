@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, estimate %}
+{% from "_macros.html" import icon, estimate, help, sheet %}
 {% block title %}{{ loan.name }}{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -24,8 +24,7 @@
   </div>
 
   <div class="card mt">
-    <h2>Over the life of the loan {{ estimate() }}</h2>
-    <p class="muted text-sm">Assumes today's rate and today's offset balance stay as they are.</p>
+    <h2>Over the life of the loan {{ estimate() }}{% call help('life', 'About the life of the loan') %}Assumes today's rate and today's offset balance stay as they are.{% endcall %}</h2>
     <div class="table-wrap">
       <table class="stack-table">
         <thead><tr><th></th><th>Paid off</th><th class="num">Interest from today</th></tr></thead>
@@ -54,12 +53,17 @@
           </li>
         {% endfor %}
       </ul>
-      <form class="row mt" method="post" action="/loans/{{ loan.id }}/rates">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input class="input grow" type="date" name="effective_date" value="{{ today.isoformat() }}" required aria-label="From">
-        <input class="input grow" name="new_rate" inputmode="decimal" placeholder="New rate %" required aria-label="New rate">
-        <button class="btn btn-primary" type="submit">Add rate change</button>
-      </form>
+      <div class="card-foot row"><button class="btn btn-sm" type="button" data-open="rate-sheet">{{ icon('plus') }} Add a rate change</button></div>
+      {% call sheet('rate-sheet', 'Add a rate change') %}
+        <form id="rate" method="post" action="/loans/{{ loan.id }}/rates">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="form-grid">
+            <div class="field"><label class="label" for="rate-from">From</label><input class="input" type="date" id="rate-from" name="effective_date" value="{{ today.isoformat() }}" required></div>
+            <div class="field"><label class="label" for="rate-new">New rate (%)</label><input class="input" id="rate-new" name="new_rate" inputmode="decimal" placeholder="6.09" required></div>
+          </div>
+          <div class="sheet-actions"><button class="btn btn-primary" type="submit">Add rate change</button></div>
+        </form>
+      {% endcall %}
     </div>
     <div class="card">
       <h2>Offset accounts</h2>
@@ -77,11 +81,14 @@
         {% endfor %}
       </ul>
       {% if candidates %}
-        <form class="row mt" method="post" action="/loans/{{ loan.id }}/offsets">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <select class="input grow" name="account_id" aria-label="Account">{% for a in candidates %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select>
-          <button class="btn" type="submit">Link</button>
-        </form>
+        <div class="card-foot row"><button class="btn btn-sm" type="button" data-open="offset-sheet">{{ icon('plus') }} Link an offset</button></div>
+        {% call sheet('offset-sheet', 'Link an offset account') %}
+          <form id="offset" method="post" action="/loans/{{ loan.id }}/offsets">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div class="field"><label class="label" for="offset-account">Account</label><select class="input" id="offset-account" name="account_id">{% for a in candidates %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select></div>
+            <div class="sheet-actions"><button class="btn btn-primary" type="submit">Link</button></div>
+          </form>
+        {% endcall %}
       {% else %}
         <p class="muted text-sm mt">To link one, <a href="/accounts/new">add an account</a> of type Offset.</p>
       {% endif %}

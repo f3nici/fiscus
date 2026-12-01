@@ -1,17 +1,17 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon %}
+{% from "_macros.html" import icon, help, titled, sheet %}
 {% block title %}Pay and payslips{% endblock %}
 {% block content %}
   <div class="page-head">
     <div>
       <h1>Pay and payslips</h1>
       <span class="sub">{% if soonest %}Next pay: {{ soonest[1] }}, {{ soonest[0].strftime('%a') }} {{ soonest[0] | d }}{% elif schedules %}No payday ahead{% else %}No pay schedule yet{% endif %}{% if to_put_in %} · <span class="neg">{{ to_put_in | length }} payslip{{ '' if to_put_in | length == 1 else 's' }} to put in</span>{% endif %}</span>
-    </div>
+      <button class="btn btn-primary fab" type="button" data-open="slip-sheet">{{ icon('plus') }} Add payslip</button>
+  </div>
   </div>
   {% if to_put_in %}
     <div class="card mb" id="put-in">
-      <h2>Payslips to put in</h2>
-      <p class="muted text-sm">Paid in the last eight weeks with no payslip yet. Add it, or read its PDF, and its figures replace the expected pay. If nothing was paid that day, say so.</p>
+      <h2>{% call titled('Payslips to put in', 'put-in', 'About payslips to put in') %}Paid in the last eight weeks with no payslip yet. Add it, or read its PDF, and its figures replace the expected pay. If nothing was paid that day, say so.{% endcall %}</h2>
       <ul class="list">
         {% for o in to_put_in %}
           <li>
@@ -30,9 +30,8 @@
       </ul>
     </div>
   {% endif %}
-  <div class="grid grid-2">
-    <div class="card">
-      <h2>Pay schedules</h2>
+  <div class="card">
+      <div class="card-head"><h2>Pay schedules</h2><button class="btn btn-sm" type="button" data-open="schedule-sheet">{{ icon('plus') }} Add</button></div>
       <ul class="list">
         {% for s in schedules %}
           <li>
@@ -79,12 +78,12 @@
         </details>
       {% endif %}
       {% set e = edit %}
-      <h3 class="mt">{{ 'Edit ' ~ e.name if e else 'Add a pay schedule' }}</h3>
+      {% call sheet('schedule-sheet', 'Edit ' ~ e.name if e else 'Add a pay schedule', show=e) %}
       <form method="post" action="{{ '/pay/schedules/' ~ e.id if e else '/pay/schedules' }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <div class="form-grid">
           <div class="field"><label class="label" for="ps-name">Name</label><input class="input" id="ps-name" name="name" required maxlength="80" value="{{ e.name if e else 'Salary' }}"></div>
-          <div class="field"><label class="label" for="ps-freq">How often</label>
+          <div class="field"><span class="label"><label for="ps-freq">How often</label>{% call help('schedule', 'About pay schedules') %}Gross and tax are for the tax estimate. Left blank, it uses this job's payslips once there are some, and until then counts the pay as having no tax taken out, as for contract work.<span class="p">Irregular is for pay with no set days, such as pay from your own business. Put in each payment as it comes. The budget, forecast and tax estimate expect a typical month: the average of the last year, or what you put here until it has paid anything.</span><span class="p">Pay that varies, or irregular pay, can expect what it paid the same month last year instead, from its payslips, so a quiet January or a busy December shows as one. A payday with no payslip counts as nothing paid, and a month from before its first payslip expects the average.</span>{% endcall %}</span>
             <select class="input" id="ps-freq" name="frequency">{% for f in freqs %}<option value="{{ f }}" {{ 'selected' if (e and e.frequency == f) or (not e and f == 'fortnightly') else '' }}>{{ 'Irregular (whenever it comes)' if f == 'irregular' else f | capitalize }}</option>{% endfor %}</select>
           </div>
           <div class="field"><label class="label" for="ps-anchor">A payday (irregular: when it started)</label><input class="input" type="date" id="ps-anchor" name="anchor_date" required value="{{ e.anchor_date.isoformat() if e else today.isoformat() }}"></div>
@@ -97,9 +96,6 @@
           <div class="field"><label class="label" for="ps-end">Ends (optional)</label><input class="input" type="date" id="ps-end" name="end_date" value="{{ e.end_date.isoformat() if e and e.end_date else '' }}"></div>
           <label class="check full"><input type="checkbox" name="varies" {{ 'checked' if e and e.varies else '' }}> The amount varies (casual or shift work)</label>
           <label class="check full"><input type="checkbox" name="seasonal" {{ 'checked' if e and e.seasonal else '' }}> Expect what it paid the same month last year, not the average</label>
-          <p class="muted text-xs full">Gross and tax are for the tax estimate. Left blank, it uses this job's payslips once there are some, and until then counts the pay as having no tax taken out, as for contract work.</p>
-          <p class="muted text-xs full">Irregular is for pay with no set days, such as pay from your own business. Put in each payment as it comes. The budget, forecast and tax estimate expect a typical month: the average of the last year, or what you put here until it has paid anything.</p>
-          <p class="muted text-xs full">Pay that varies, or irregular pay, can expect what it paid the same month last year instead, from its payslips, so a quiet January or a busy December shows as one. A payday with no payslip counts as nothing paid, and a month from before its first payslip expects the average.</p>
         </div>
         <div class="row">
           <button class="btn btn-primary" type="submit">Save</button>
@@ -112,23 +108,22 @@
           <button class="btn btn-danger btn-sm" type="submit">Delete schedule</button>
         </form>
       {% endif %}
-    </div>
+      {% endcall %}
+  </div>
 
-    <div class="card">
-      <h2>Add a payslip</h2>
       {% set f = form %}
       {% set putting_in = f.payday not in ('', 'auto') and not slip %}
+      {% call sheet('slip-sheet', 'Edit payslip' if slip else ('Payslip for ' ~ chosen.get(f.payday, 'your pay') if putting_in else 'Add a payslip'), show=slip or putting_in or f.error or f.file_name or f.notes) %}
       <form method="post" action="/payslips/read" enctype="multipart/form-data" hx-boost="false" id="slip-read">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         {% if putting_in %}<input type="hidden" name="payday" value="{{ f.payday }}">{% endif %}
         <div class="field">
-          <label class="label" for="slip-file">Fill in from payslip PDFs</label>
+          <span class="label"><label for="slip-file">Fill in from payslip PDFs</label>{% call help('pdf', 'About reading payslips') %}One PDF fills in the form below. Several (up to 40, such as a year of payslips) open a list to check, each matched to its payday. Files are not kept. A scanned payslip has no text to read.{% endcall %}</span>
           <input class="input" type="file" id="slip-file" name="file" accept=".pdf,application/pdf" multiple required>
-          <small>One PDF fills in the form below. Several (up to 40, such as a year of payslips) open a list to check, each matched to its payday. Files are not kept. A scanned payslip has no text to read.</small>
         </div>
         <button class="btn" type="submit">Read payslips</button>
       </form>
-      <h3 class="mt" id="slip-heading">{{ 'Edit payslip' if slip else ('Payslip for ' ~ chosen.get(f.payday, 'your pay') if putting_in else 'Add a payslip or one-off payment') }}</h3>
+      <div class="divider">or type it in</div>
       <form method="post" action="{{ '/payslips/' ~ slip.id if slip else '/payslips' }}" id="slip-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         {% if f.error %}<div class="alert alert-error" id="slip-error">{{ f.error }}</div>{% endif %}
@@ -147,34 +142,35 @@
           <div class="field"><label class="label" for="slip-account">Paid into</label>
             <select class="input" id="slip-account" name="account_id"><option value="0">Same as its pay schedule</option>{% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if f.account_id == a.id else '' }}>{{ a.name }}</option>{% endfor %}</select>
           </div>
-          <div class="field full"><label class="label" for="slip-payday">Which pay</label>
+          <div class="field full"><span class="label glue"><label for="slip-payday">Which pay</label>{% call help('slip', 'About payslips') %}A payslip for a payday replaces that payday's expected pay. A one-off, such as a bonus or back pay, is extra; date it when it will be paid and, if that is after today, it goes into your forecast, calendar and tax estimate. A payment of irregular pay can leave gross and tax blank: nothing withheld, and gross the same as net.{% endcall %}</span>
             {% from "pay/_payday.html" import payday_select %}
             {{ payday_select('slip-payday', options, f.payday, schedules, irregular=irregular) }}
           </div>
         </div>
-        <p class="muted text-xs">A payslip for a payday replaces that payday's expected pay. A one-off, such as a bonus or back pay, is extra; date it when it will be paid and, if that is after today, it goes into your forecast, calendar and tax estimate. A payment of irregular pay can leave gross and tax blank: nothing withheld, and gross the same as net.</p>
-        <div class="row">
+        <div class="sheet-actions">
           <button class="btn btn-primary" type="submit">{{ 'Save payslip' if slip else 'Add payslip' }}</button>
           {% if slip or putting_in %}<a class="btn" href="/pay">Cancel</a>{% endif %}
         </div>
       </form>
-    </div>
-  </div>
+      {% endcall %}
 
   <div class="card mt">
     <div class="card-head"><h2>Payslips</h2></div>
     <p class="muted text-sm">This financial year: gross {{ ytd.gross | money }}, tax withheld {{ ytd.tax | money }}, net {{ ytd.net | money }}.</p>
     <div class="table-wrap" id="payslips">
-      <table class="stack-table cols-3">
+      <table class="stack-table cols-3 payslips-table">
         <thead><tr><th>Date</th><th>From</th><th class="num">Gross</th><th class="num">Tax</th><th class="num">Net</th><th></th></tr></thead>
         <tbody>
           {% for p in slips %}
             <tr>
               <td class="cell-date nowrap">{{ p.date | d }}</td>
-              <td class="cell-full">{{ p.source }}{% if p.date > today %} <span class="pill">Expected</span>{% endif %}
-                <div class="text-xs muted">{% if p.schedule_id and p.payday %}{{ names.get(p.schedule_id, 'Pay') }}, {{ p.payday | d('dm') }}{% if p.net_cents == 0 and p.gross_cents == 0 %} · no pay{% endif %}{% elif p.schedule_id %}{{ names.get(p.schedule_id, 'Pay') }}, irregular{% else %}One-off{% endif %}</div>
+              <td class="cell-full cell-from">{{ p.source }}{% if p.date > today %} <span class="pill">Expected</span>{% endif %}
+                {# Only what the row does not already say: another payday, irregular pay, a one-off or no pay. #}
+                {% set named = names.get(p.schedule_id, 'Pay') %}
+                {% set no_pay = p.net_cents == 0 and p.gross_cents == 0 %}
+                {% if p.schedule_id and p.payday %}{% if named != p.source or p.payday != p.date or no_pay %}<div class="text-xs muted">{{ named }}, {{ p.payday | d('dm') }}{% if no_pay %} · no pay{% endif %}</div>{% endif %}{% elif p.schedule_id %}<div class="text-xs muted">{{ named }}, irregular</div>{% else %}<div class="text-xs muted">One-off</div>{% endif %}
               </td>
-              <td class="num" data-label="Gross">{{ p.gross_cents | money }}</td><td class="num" data-label="Tax">{{ p.tax_withheld_cents | money }}</td><td class="num" data-label="Net">{{ p.net_cents | money }}</td>
+              <td class="num cell-gross" data-label="Gross">{{ p.gross_cents | money }}</td><td class="num cell-tax" data-label="Tax">{{ p.tax_withheld_cents | money }}</td><td class="num cell-net" data-label="Net">{{ p.net_cents | money }}</td>
               <td class="nowrap cell-full cell-actions">
                 <a class="btn btn-sm" href="/pay?slip={{ p.id }}{{ '&page=' ~ page if page > 1 else '' }}#slip-form">Edit</a>
                 <form class="inline" method="post" action="/payslips/{{ p.id }}/delete" data-confirm="Delete this payslip?">

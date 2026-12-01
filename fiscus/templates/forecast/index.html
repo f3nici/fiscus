@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, money_cell, estimate %}
+{% from "_macros.html" import icon, money_cell, estimate, help, titled, sheet %}
 {% block title %}Forecast{% endblock %}
 {% block content %}
   <div class="page-head">
-    <h1>Forecast {{ estimate() }}</h1>
+    <h1>Forecast {{ estimate() }}{% call help('forecast', 'About the forecast') %}Forecasts project your current balances forward using your pay schedules, bills, loan repayments with offset interest, planned transfers and average spending. They are estimates, not financial advice.{% endcall %}</h1>
     <form class="row pick-form" method="get" action="/forecast">
       <select class="input w-auto" id="months" name="months" aria-label="How far ahead" data-autosubmit>
         {% for m in [1, 3, 6, 12, 18, 24] %}<option value="{{ m }}" {{ 'selected' if m == months else '' }}>{{ m }} month{{ '' if m == 1 else 's' }}</option>{% endfor %}
@@ -36,20 +36,20 @@
   <div class="card">
     <div class="chart" data-forecast-chart data-chart="{{ chart }}" data-threshold="{{ prefs.low_balance_cents }}"></div>
     {% set t = base.trend %}
-    <p class="text-xs muted mt-sm">The straight lines are trends. All accounts: {{ 'up' if t.per_month >= 0 else 'down' }} about {{ t.per_month | abs | money }} a month.{% if sc_result %}{% set st = sc_result.trend %} With "{{ sc_name }}": {{ 'up' if st.per_month >= 0 else 'down' }} about {{ st.per_month | abs | money }} a month.{% endif %}{% if free_on %} Free to spend is <a href="/budget">Free in accounts now</a> from the budget, day by day: your accounts less {% if goals_held %}the {{ goals_held | money }} your <a href="/goals">goals</a> keep aside and {% endif %}what is still budgeted for the rest of each budget month ({{ to_spend | money }} today). It steps down when a budget month starts.{% endif %} The dashed red line is your low-balance threshold, set in <a href="/settings">Settings</a>.</p>
+    <p class="text-sm muted mt-sm">All accounts: {{ 'up' if t.per_month >= 0 else 'down' }} about {{ t.per_month | abs | money }} a month.{% if sc_result %}{% set st = sc_result.trend %} With "{{ sc_name }}": {{ 'up' if st.per_month >= 0 else 'down' }} about {{ st.per_month | abs | money }} a month.{% endif %}{% call help('chart', 'About the chart') %}The straight lines are trends.{% if free_on %} Free to spend is <a href="/budget">Free in accounts now</a> from the budget, day by day: your accounts less {% if goals_held %}the {{ goals_held | money }} your <a href="/goals">goals</a> keep aside and {% endif %}what is still budgeted for the rest of each budget month ({{ to_spend | money }} today). It steps down when a budget month starts.{% endif %} The dashed red line is your low-balance threshold, set in <a href="/settings">Settings</a>.{% endcall %}</p>
   </div>
 
   <div class="card mt" id="month-end">
     <h2>Month-end balances</h2>
     <div class="table-wrap">
-      <table class="stack-table cols-3">
+      <table class="stack-table cols-3 month-end-table">
         <thead><tr><th>Month end</th>{% for aid, name in names.items() %}<th class="num">{{ name }}</th>{% endfor %}<th class="num">All</th>{% if free_on %}<th class="num">Free to spend</th>{% endif %}{% if sc_result %}<th class="num">{{ sc_name }}</th>{% endif %}</tr></thead>
         <tbody>
           {% for m in month_end %}
             <tr>
               <td>{{ m.date | d }}</td>
               {% for aid in names %}<td class="num" data-label="{{ names[aid] }}">{{ money_cell(m.accounts.get(aid | string, 0)) }}</td>{% endfor %}
-              <td class="num" data-label="All"><strong>{{ money_cell(m.combined) }}</strong></td>
+              <td class="num cell-all" data-label="All"><strong>{{ money_cell(m.combined) }}</strong></td>
               {% if free_on %}<td class="num" data-label="Free to spend">{{ money_cell(free_on[m.date]) }}</td>{% endif %}
               {% if sc_result %}<td class="num" data-label="{{ sc_name }}">{{ money_cell(sc_month_end.get(m.date, 0)) }}</td>{% endif %}
             </tr>
@@ -61,8 +61,7 @@
 
   <div class="grid grid-2 mt">
     <div class="card">
-      <h2>Day-to-day spending assumed</h2>
-      <p class="muted text-sm">Your average over the last 3 months, excluding bills (which are forecast from their schedule). Tick "use in forecast" on a <a href="/budget">budget</a> line to use that amount instead.</p>
+      <h2>{% call titled('Day-to-day spending assumed', 'assumed', 'About spending assumed') %}Your average over the last 3 months, excluding bills (which are forecast from their schedule). Tick "use in forecast" on a <a href="/budget">budget</a> line to use that amount instead.{% endcall %}</h2>
       <ul class="list">
         {% for e in estimates %}
           <li><span>{{ e.name }} <span class="pill">{{ 'budget' if e.source == 'budget' else '3-month average' }}</span></span>{{ money_cell(e.monthly_cents) }}</li>
@@ -74,8 +73,7 @@
     </div>
 
     <div class="card">
-      <h2>Planned transfers</h2>
-      <p class="muted text-sm">Regular moves between your own accounts, such as setting money aside for tax.</p>
+      <h2>{% call titled('Planned transfers', 'transfers', 'About planned transfers') %}Regular moves between your own accounts, such as setting money aside for tax.{% endcall %}</h2>
       <ul class="list">
         {% for t in transfers %}
           <li>
@@ -89,9 +87,9 @@
         {% endfor %}
       </ul>
       {% if accounts | length > 1 %}
-        <details class="mt">
-          <summary>Add a planned transfer</summary>
-          <form class="mt" method="post" action="/transfers">
+        <div class="card-foot row"><button class="btn btn-sm" type="button" data-open="transfer-sheet">{{ icon('plus') }} Add a planned transfer</button></div>
+        {% call sheet('transfer-sheet', 'Add a planned transfer') %}
+          <form id="transfer" method="post" action="/transfers">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <div class="form-grid">
               <div class="field"><label class="label" for="t-name">Name</label><input class="input" id="t-name" name="name" required value="Tax set-aside"></div>
@@ -103,11 +101,10 @@
               <div class="field"><label class="label" for="t-end">Ends (optional)</label><input class="input" type="date" id="t-end" name="end_date"></div>
               <div class="field"><label class="check"><input type="checkbox" name="is_tax_set_aside" value="true" checked> This is tax set-aside</label></div>
             </div>
-            <button class="btn btn-primary" type="submit">Save</button>
+            <div class="sheet-actions"><button class="btn btn-primary" type="submit">Save</button></div>
           </form>
-        </details>
+        {% endcall %}
       {% endif %}
     </div>
   </div>
-  <p class="muted text-xs mt">Forecasts project your current balances forward using your pay schedules, bills, loan repayments with offset interest, planned transfers and average spending. They are estimates, not financial advice.</p>
 {% endblock %}

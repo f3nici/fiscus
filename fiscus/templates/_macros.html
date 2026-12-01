@@ -22,6 +22,8 @@
     'left': 'M15 5l-7 7 7 7',
     'right': 'M9 5l7 7-7 7',
     'plus': 'M12 5v14M5 12h14',
+    'more': 'M12 5.5h.01M12 12h.01M12 18.5h.01',
+    'pencil': 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
     'eye': 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z',
     'eye-off': 'M3 3l18 18M10.6 5.1A10 10 0 0112 5c6.5 0 10 7 10 7a17 17 0 01-3.1 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.6 9.6 0 005-1.4M9.9 9.9a3 3 0 004.2 4.2',
   } -%}
@@ -72,4 +74,48 @@
       <option value="{{ c.id }}" {{ 'selected' if c.id == selected else '' }}>{{ c.name }}</option>
     {% endfor %}
   </select>
+{%- endmacro %}
+
+{# What only explains a figure or a form sits behind a question mark (D83).
+   The popover API opens it without a script; `id` is unique on the page. #}
+{% macro help(id, label='What this means') -%}
+  <button class="help-btn" type="button" popovertarget="help-{{ id }}" aria-label="{{ label }}">?</button><span class="help-pop" id="help-{{ id }}" popover>{{ caller() }}</span>
+{%- endmacro %}
+
+{# The figure that answers a screen: whole dollars large, the cents smaller. #}
+{% macro figure(cents) -%}
+  {%- set s = cents | money -%}
+  <span class="figure">{{ s[:-3] }}<span class="cents">{{ s[-3:] }}</span></span>
+{%- endmacro %}
+
+{# A label or heading with its question mark beside it (D84): the words
+   wrap inside their own box, so the mark never lands on a line alone. #}
+{% macro titled(text, id, label='What this means') -%}
+  <span class="titled"><span>{{ text }}</span><button class="help-btn" type="button" popovertarget="help-{{ id }}" aria-label="{{ label }}">?</button><span class="help-pop" id="help-{{ id }}" popover>{{ caller() }}</span></span>
+{%- endmacro %}
+
+{# A form that opens over the page (D84): a sheet up from the bottom on a
+   phone, a dialog in the middle of a wide screen. A button with
+   data-open="{{ id }}" opens it, and so does a link or a save coming back
+   to something inside it; `show` opens it with the page, as when editing.
+   The close button comes first, so opening it never raises a keyboard. #}
+{% macro sheet(id, title, show=false) -%}
+  <dialog class="sheet" id="{{ id }}" aria-labelledby="{{ id }}-title"{{ ' data-autoshow' if show else '' }}>
+    <div class="sheet-body">
+      <div class="sheet-head">
+        <h2 id="{{ id }}-title">{{ title }}</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Close">{{ icon('x') }}</button>
+      </div>
+      {{ caller() }}
+    </div>
+  </dialog>
+{%- endmacro %}
+
+{# The actions a screen rarely needs, behind its ⋮ (D84). Each item is a
+   link or a button that opens a sheet. #}
+{% macro more_menu(id, label='More') -%}
+  <details class="menu-pick pick" id="{{ id }}">
+    <summary class="icon-btn" aria-label="{{ label }}">{{ icon('more') }}</summary>
+    <div class="menu" role="menu">{{ caller() }}</div>
+  </details>
 {%- endmacro %}

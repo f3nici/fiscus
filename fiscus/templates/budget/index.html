@@ -1,111 +1,78 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, budget_meter %}
+{% from "_macros.html" import icon, budget_meter, help, titled, figure, sheet, more_menu %}
 {% block title %}Budget{% endblock %}
 {% block content %}
   {% set back = '/budget?month=' ~ start.strftime('%Y-%m') %}
   <div class="page-head">
-    <div>
-      <h1>Budget</h1>
-      <span class="sub">{{ summary.to_spend_cents | money }} still to spend until {{ end | d('dm') }}{% if summary.over %} · <span class="neg">{{ summary.over }} line{{ '' if summary.over == 1 else 's' }} over</span>{% endif %}</span>
-    </div>
-    <div class="row">
-      <a class="btn btn-sm btn-nav" href="/budget?month={{ prev.strftime('%Y-%m') }}" aria-label="Previous budget month">{{ icon('left') }}</a>
-      <strong class="num">{{ start | d('dm') }} to {{ end | d }}</strong>
-      <a class="btn btn-sm btn-nav" href="/budget?month={{ next.strftime('%Y-%m') }}" aria-label="Next budget month">{{ icon('right') }}</a>
+    <h1>Budget</h1>
+    <div class="row head-actions">
+      <div class="row month-nav">
+        <a class="btn btn-nav" href="/budget?month={{ prev.strftime('%Y-%m') }}" aria-label="Previous budget month">{{ icon('left') }}</a>
+        <strong class="num">{{ start | d('dm') }} to {{ end | d }}</strong>
+        <a class="btn btn-nav" href="/budget?month={{ next.strftime('%Y-%m') }}" aria-label="Next budget month">{{ icon('right') }}</a>
+      </div>
       <a class="btn btn-sm" href="/budget/history">History</a>
-      <a class="btn btn-sm" href="#import" hx-boost="false">Import spreadsheet</a>
+      {% call more_menu('budget-more', 'More budget actions') %}
+        <button type="button" data-open="start-day-sheet">Budget month start day</button>
+        <button type="button" data-open="import-sheet">Import spreadsheet</button>
+      {% endcall %}
+      {% if spend_cats %}<button class="btn btn-primary fab" type="button" data-open="spend-sheet">{{ icon('plus') }} Take off</button>{% endif %}
     </div>
   </div>
 
-  <div class="kpis cols-3">
+  {# The month's one question first: how much is left, and how the spending is going. #}
+  <section class="card month-card" id="month">
     <div class="stat">
-      <div class="label">Expected to earn</div>
-      <div class="value">{{ summary.expected_cents | money }}</div>
-      <span class="text-sm muted">{% if summary.pay_cents %}{{ summary.pay_cents | money }} pay{% if summary.expected_cents != summary.pay_cents %}, {{ (summary.expected_cents - summary.pay_cents) | money }} other income{% endif %}{% else %}<a href="/pay">Add your pay</a>{% endif %}{% if spread_pay %}<br>includes {{ spread_pay | money }} a month of quarterly pay{% endif %}{% for x in irregular %}<br>{{ x.schedule.name }}: {% if x.closed %}{{ x.received_cents | money }} came in{% elif x.received_cents %}{{ x.received_cents | money }} in, {{ 'last year it was' if x.as_last_year else 'a typical month is' }} {{ x.typical_cents | money }}{% else %}{{ 'as last year' if x.as_last_year else 'a typical month' }}, {{ x.typical_cents | money }}{% endif %}{% endfor %}</span>
-    </div>
-    <div class="stat">
-      <div class="label">Budgeted</div>
-      <div class="value">{{ summary.budget_cents | money }}</div>
-      <span class="text-sm muted">{% if summary.bills_cents %}{{ summary.bills_cents | money }} of it bills, the rest estimates{% else %}your estimates of what you spend{% endif %}</span>
-    </div>
-    <div class="stat">
-      <div class="label">Unbudgeted (extra)</div>
-      <div class="value {{ 'neg' if summary.unbudgeted_cents < 0 else 'pos' }}">{{ summary.unbudgeted_cents | money }}</div>
-      <span class="text-sm muted">{{ 'more budgeted than you expect to earn' if summary.unbudgeted_cents < 0 else 'earned but not budgeted for' }}</span>
-    </div>
-    <div class="stat">
-      <div class="label">Spent so far</div>
-      <div class="value {{ 'neg' if summary.over else '' }}">{{ summary.spent_cents | money }}</div>
-      <span class="text-sm muted">{% if summary.over %}<span class="neg">{{ summary.over_cents | money }} over in all, across {{ summary.over }} categor{{ 'y' if summary.over == 1 else 'ies' }}</span>{% else %}nothing over{% endif %}{% if pace %}<br><a href="/budget/history#pace">{% if pace.state == 'same' %}Day-to-day spending the same as by this day last month{% else %}Day-to-day spending {{ pace.diff_cents | abs | money }} {{ pace.state }} than by this day last month{% endif %}</a>{% endif %}</span>
-    </div>
-    <div class="stat">
-      <div class="label">Still to spend</div>
-      <div class="value">{{ summary.to_spend_cents | money }}</div>
-      <span class="text-sm muted">left in your budgets{% if summary.saved_cents %}, {{ summary.saved_cents | money }} of it saved up for bills every few months{% endif %}</span>
-    </div>
-    <div class="stat">
-      <div class="label">Free in accounts now</div>
-      {% if current and has_accounts %}
-        <div class="value {{ 'neg' if spendable - summary.to_spend_cents < 0 else 'pos' }}">{{ (spendable - summary.to_spend_cents) | money }}</div>
-        <span class="text-sm muted">{{ spendable | money }} in accounts{% if in_goals %} (after {{ in_goals | money }} kept in <a href="/goals">goals</a>){% endif %}, less what is still to spend · <a href="/accounts">Update</a></span>
-      {% elif has_accounts %}
-        <div class="value">-</div><span class="text-sm muted">Shown for the current budget month</span>
-      {% else %}
-        <div class="value">-</div><a class="text-sm" href="/accounts/new">Add your accounts</a>
+      <div class="label">{% call titled('Still to spend', 'to-spend', 'About still to spend') %}What is left in your budgets until {{ end | d('dm') }}{% if summary.saved_cents %}, {{ summary.saved_cents | money }} of it saved up for bills every few months{% endif %}. {% if summary.bills_cents %}Of the {{ summary.budget_cents | money }} budgeted, {{ summary.bills_cents | money }} is bills and the rest estimates.{% else %}What is budgeted is your estimates of what you spend.{% endif %}{% endcall %}</div>
+      <div class="value">{{ figure(summary.to_spend_cents) }}</div>
+      {% if summary.budget_cents %}
+        {% set over_all = summary.spent_cents > summary.budget_cents %}
+        <meter min="0" max="{{ summary.budget_cents }}" low="{{ summary.budget_cents - 1 if over_all else summary.budget_cents }}" high="{{ summary.budget_cents - 1 if over_all else summary.budget_cents }}" optimum="0" value="{{ [summary.spent_cents, summary.budget_cents] | min }}">{{ summary.spent_cents | money }} of {{ summary.budget_cents | money }}</meter>
       {% endif %}
+      <span class="text-sm"><strong class="num">{{ summary.spent_cents | money }}</strong> spent of {{ summary.budget_cents | money }} budgeted{% if summary.over %} · <span class="neg">{{ summary.over_cents | money }} over in all, across {{ summary.over }} categor{{ 'y' if summary.over == 1 else 'ies' }}</span>{% endif %}</span>
+      {% if pace %}<a class="text-sm" href="/budget/history#pace">{% if pace.state == 'same' %}Day-to-day spending the same as by this day last month{% else %}Day-to-day spending {{ pace.diff_cents | abs | money }} {{ pace.state }} than by this day last month{% endif %}</a>{% endif %}
     </div>
-  </div>
+    <div class="kpis cols-3">
+      <div class="stat">
+        <div class="label">{% call titled('Expected to earn', 'earn', 'About expected to earn') %}{% if summary.pay_cents %}{{ summary.pay_cents | money }} pay{% if summary.expected_cents != summary.pay_cents %}, {{ (summary.expected_cents - summary.pay_cents) | money }} other income{% endif %}.{% else %}No pay set up yet.{% endif %}{% if spread_pay %} It includes {{ spread_pay | money }} a month of quarterly pay.{% endif %}{% for x in irregular %}<span class="p">{{ x.schedule.name }}: {% if x.closed %}{{ x.received_cents | money }} came in{% elif x.received_cents %}{{ x.received_cents | money }} in, {{ 'last year it was' if x.as_last_year else 'a typical month is' }} {{ x.typical_cents | money }}{% else %}{{ 'as last year' if x.as_last_year else 'a typical month' }}, {{ x.typical_cents | money }}{% endif %}</span>{% endfor %}{% endcall %}</div>
+        <div class="value">{{ summary.expected_cents | money }}</div>
+        {% if not summary.pay_cents %}<a class="text-sm" href="/pay">Add your pay</a>{% endif %}
+      </div>
+      <div class="stat">
+        <div class="label">{% call titled('Unbudgeted (extra)', 'unbudgeted', 'About unbudgeted') %}What you expect to earn less what is budgeted: {{ 'more budgeted than you expect to earn' if summary.unbudgeted_cents < 0 else 'earned but not budgeted for' }}.{% endcall %}</div>
+        <div class="value {{ 'neg' if summary.unbudgeted_cents < 0 else 'pos' }}">{{ summary.unbudgeted_cents | money }}</div>
+      </div>
+      <div class="stat">
+        <div class="label">Free in accounts now</div>
+        {% if current and has_accounts %}
+          <div class="value {{ 'neg' if spendable - summary.to_spend_cents < 0 else 'pos' }}">{{ (spendable - summary.to_spend_cents) | money }}</div>
+          <span class="text-sm glue"><a href="/accounts">Update balances</a>{% call help('free-now', 'About free in accounts now') %}{{ spendable | money }} in accounts{% if in_goals %} (after {{ in_goals | money }} kept in <a href="/goals">goals</a>){% endif %}, less what is still to spend.{% endcall %}</span>
+        {% elif has_accounts %}
+          <div class="value">-</div><span class="text-sm muted">Shown for the current budget month</span>
+        {% else %}
+          <div class="value">-</div><a class="text-sm" href="/accounts/new">Add your accounts</a>
+        {% endif %}
+      </div>
+    </div>
+  </section>
 
   {% if spend_cats %}
-    <form class="card mt" id="spend" method="post" action="/budget/spend">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <input type="hidden" name="back" value="{{ back }}">
-      <h2>Take off a budget</h2>
-      <div class="form-grid spend-grid{{ '' if spend_accts else ' no-account' }}">
-        <div class="field">
-          <label class="label" for="spend_category">Category</label>
-          <select class="input" id="spend_category" name="category_id">{% for c in spend_cats %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select>
-        </div>
-        <div class="field">
-          <label class="label" for="spend_amount">Amount spent</label>
-          <input class="input" id="spend_amount" name="amount" inputmode="decimal" required placeholder="0.00">
-        </div>
-        <div class="field">
-          <label class="label" for="spend_note">Note (optional)</label>
-          <input class="input" id="spend_note" name="note" maxlength="120" placeholder="Coles, fuel...">
-        </div>
-        <div class="field">
-          <label class="label" for="spend_on">Date</label>
-          <input class="input" type="date" id="spend_on" name="on" value="{{ (today if current else end).isoformat() }}" min="{{ start.isoformat() }}" max="{{ end.isoformat() }}">
-        </div>
-        {% if spend_accts %}
-          <div class="field">
-            <label class="label" for="spend_account">Paid from</label>
-            <select class="input" id="spend_account" name="account_id">
-              {% for a in spend_accts %}<option value="{{ a.id }}" {{ 'selected' if a.id == spend_from else '' }}>{{ a.name }}</option>{% endfor %}
-              <option value="0">No account (cash)</option>
-            </select>
-          </div>
-        {% endif %}
-        <div class="field"><button class="btn btn-primary" type="submit">Take off</button></div>
-      </div>
-      <p class="muted text-xs mt">It comes off the account it was paid from too, until you next type that balance in, so spending within a budget leaves what is free in your accounts as it was. A negative amount puts money back, for a refund. Bills you tick as paid come off their category by themselves.</p>
-    </form>
+    {% call sheet('spend-sheet', 'Take off a budget') %}{% include "budget/_spend.html" %}{% endcall %}
   {% endif %}
 
   <div class="card mt" id="lines">
-    {% if groups %}
-      {% set any_open = groups | rejectattr('collapsed') | list %}
-      <div class="row lines-head">
-        <h2 class="grow">Budget lines</h2>
+    <div class="row lines-head">
+      <h2 class="grow">{% call titled('Budget lines', 'lines', 'How budget lines work') %}A category's budget is the whole amount. Bills in it do not add to it: when you tick one as paid on the <a href="/bills">Bills</a> page, it comes off the budget as spent. The forecast spends what is budgeted beyond the bills, since the bills are forecast from their own dates.<span class="p">For something paid every few months or once a year (rego, insurance), choose how often. Its monthly share is saved up and what you spend comes out of that, so the month you pay it is not over budget. What it holds counts as still to spend, so it is never free in your accounts. Set what it holds with Saved now, or, when a bill in the year ahead would find it short, Set saved to puts in just enough to have every bill on its due date.</span><span class="p">Saving for something, like a holiday? Put it in a <a href="/goals">goal</a>: what a goal holds comes off what is free in your accounts, not out of the budget. A goal can also save from budget lines (utilities, yearly bills): a Put aside button on each line then spends from it and puts the money in the goal at once.</span>{% endcall %}</h2>
+      {% if groups %}
+        {% set any_open = groups | rejectattr('collapsed') | list %}
         <form class="inline" method="post" action="/budget/groups/fold">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="back" value="{{ back }}">
           <input type="hidden" name="collapsed" value="{{ 'true' if any_open else 'false' }}">
           <button class="btn btn-sm" type="submit">{{ 'Totals only' if any_open else 'Show every line' }}</button>
         </form>
-      </div>
-    {% endif %}
+      {% endif %}
+    </div>
     <div class="table-wrap">
       <table class="stack-table cols-3 budget-table">
         <thead><tr><th>Category</th><th class="num">Left</th><th class="num">Spent</th><th class="num">Budget</th><th></th></tr></thead>
@@ -116,7 +83,7 @@
             <tr id="loan-{{ x.loan.id }}">
               <td>
                 {{ x.loan.name }} repayments <span class="pill pill-upcoming">Home loan</span>
-                <div class="text-xs muted">{{ x.paid_count }} of {{ x.count }} repayment{{ '' if x.count == 1 else 's' }} made this month. Always in the budget while you have the loan.</div>
+                <div class="text-xs muted">{% call titled(x.paid_count ~ ' of ' ~ x.count ~ ' repayment' ~ ('' if x.count == 1 else 's') ~ ' made this month', 'loan-' ~ x.loan.id, 'About home loan repayments') %}Always in the budget while you have the loan.{% if x.due %} Once it has come out, Paid takes it off {{ x.account.name }} until you next type that balance in.{% endif %}{% endcall %}</div>
                 {% for r in x.due %}
                   <form class="row repay" method="post" action="/loans/{{ x.loan.id }}/repayments/{{ r.day.isoformat() }}/paid">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -125,7 +92,6 @@
                     <button class="btn btn-sm btn-primary" type="submit" aria-label="Mark the {{ r.cents | money }} repayment of {{ r.day | d }} paid">Paid</button>
                   </form>
                 {% endfor %}
-                {% if x.due %}<div class="text-xs muted">Once it has come out, Paid takes it off {{ x.account.name }} until you next type that balance in.</div>{% endif %}
               </td>
               <td class="num" data-label="Left"><strong>{{ x.remaining_cents | money }}</strong></td>
               <td class="num" data-label="Spent">{{ x.paid_cents | money }}</td>
@@ -194,20 +160,30 @@
                       </form>
                     {% endfor %}
                   </div>
-                  <details>
-                    <summary class="text-sm">Group</summary>
-                    <form method="post" action="/budget/groups/{{ sec.group.id }}" class="mt-sm">
+                  <button class="btn btn-sm btn-text" type="button" data-open="group-sheet-{{ sec.group.id }}">Group</button>
+                  {% call sheet('group-sheet-' ~ sec.group.id, sec.group.name) %}
+                    <div class="sheet-actions sheet-moves">
+                      {% for dir in ('up', 'down') %}
+                        <form class="inline" method="post" action="/budget/groups/{{ sec.group.id }}/move">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                          <input type="hidden" name="back" value="{{ back }}">
+                          <input type="hidden" name="direction" value="{{ dir }}">
+                          <button class="btn btn-sm" type="submit">{{ icon(dir) }} {{ 'Up' if dir == 'up' else 'Down' }} the list</button>
+                        </form>
+                      {% endfor %}
+                    </div>
+                    <form method="post" action="/budget/groups/{{ sec.group.id }}">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                       <input type="hidden" name="back" value="{{ back }}">
-                      <input class="input" name="name" maxlength="80" required value="{{ sec.group.name }}" aria-label="Name of {{ sec.group.name }}">
-                      <button class="btn btn-sm btn-primary mt-sm" type="submit">Rename</button>
+                      <div class="field"><label class="label" for="group-name-{{ sec.group.id }}">Name</label><input class="input" id="group-name-{{ sec.group.id }}" name="name" maxlength="80" required value="{{ sec.group.name }}" aria-label="Name of {{ sec.group.name }}"></div>
+                      <div class="sheet-actions"><button class="btn btn-primary" type="submit">Rename</button></div>
                     </form>
-                    <form method="post" action="/budget/groups/{{ sec.group.id }}/delete" class="mt-sm" data-confirm="Remove the group {{ sec.group.name }}? Its lines stay in the budget.">
+                    <form method="post" action="/budget/groups/{{ sec.group.id }}/delete" data-confirm="Remove the group {{ sec.group.name }}? Its lines stay in the budget.">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                       <input type="hidden" name="back" value="{{ back }}">
                       <button class="btn btn-sm btn-danger" type="submit">Remove group</button>
                     </form>
-                  </details>
+                  {% endcall %}
                 {% endif %}
               </th>
             </tr>
@@ -216,16 +192,16 @@
           {% for r in sec.rows %}
             <tr id="line-{{ r.category.id }}">
               <td>
+                {% set carries = r.saving and r.cycle_months == 1 and r.category.id in bill_cycles %}
                 {{ r.category.name }}{% if r.category.is_income %} <span class="pill pill-ok">Income</span>{% endif %}
+                {%- if r.bills_cents or carries %}{% call help('line-' ~ r.category.id, 'About ' ~ r.category.name) %}{% if r.bills_cents %}<a href="/bills?category={{ r.category.id }}">{{ r.bills_cents | money }} a month of bills</a>{% if r.has_budget %}{% if r.estimate_cents %} and {{ r.estimate_cents | money }} on top{% else %}, nothing on top{% endif %}{% endif %}.{% endif %}{% if carries %}<span class="p">Carries what is left into next month, for its bills paid {{ cycles[bill_cycles[r.category.id]] | lower }}.</span>{% endif %}{% endcall %}{% endif %}
                 {% if r.has_budget and not r.saving %}{{ budget_meter(r) }}{% endif %}
-                {% if r.saving and r.cycle_months > 1 %}<div class="text-xs muted">Saving up {{ r.cycle_total_cents | money }} {{ cycles[r.cycle_months] | lower }}</div>
-                {% elif r.saving and r.category.id in bill_cycles %}<div class="text-xs muted">Carries what is left into next month, for its bills paid {{ cycles[bill_cycles[r.category.id]] | lower }}</div>{% endif %}
-                {% if r.bills_cents %}<div class="text-xs muted"><a href="/bills?category={{ r.category.id }}">{{ r.bills_cents | money }} a month of bills</a>{% if r.has_budget %}{% if r.estimate_cents %} and {{ r.estimate_cents | money }} on top{% else %}, nothing on top{% endif %}{% endif %}</div>{% endif %}
+                {% if r.saving and r.cycle_months > 1 %}<div class="text-xs muted">Saving up {{ r.cycle_total_cents | money }} {{ cycles[r.cycle_months] | lower }}</div>{% endif %}
                 {% set ol = due.get(r.category.id) %}
                 {% set dc = ol.next if ol else none %}
                 {% set later = ol.worst if ol and ol.worst and ol.worst.due != dc.due else none %}
                 {% if dc and dc.due < today %}<div class="text-xs neg">{{ dc.bill_cents | money }} overdue since {{ dc.due | d }}: {% if dc.short_cents %}{{ dc.short_cents | money }} short{% else %}the line holds it{% endif %}. <a href="/bills#overdue">Mark it paid</a> once it is.</div>
-                {% elif dc %}<div class="text-xs {{ 'neg' if dc.short_cents else 'pos' }}">{{ dc.bill_cents | money }} due {{ dc.due | d }}: {% if dc.short_cents %}{{ dc.short_cents | money }} short by then{% else %}on track{% endif %}</div>{% endif %}
+                {% elif dc %}<div class="text-xs {{ 'neg' if dc.short_cents else 'muted' }}">{{ dc.bill_cents | money }} due {{ dc.due | d }}: {% if dc.short_cents %}{{ dc.short_cents | money }} short by then{% else %}on track{% endif %}</div>{% endif %}
                 {% if later %}<div class="text-xs neg">Then {{ later.bill_cents | money }} {{ 'overdue since' if later.due < today else 'due' }} {{ later.due | d }}: {{ later.short_cents | money }} short{{ '' if later.due < today else ' by then' }}, after the bills before it</div>{% endif %}
                 {% if ol and ol.worst and current %}
                   <form method="post" action="/budget/{{ r.category.id }}/saved" class="mt-sm">
@@ -275,8 +251,20 @@
                     {% endfor %}
                   </div>
                 {% endif %}
-                <details>
-                  <summary class="text-sm">{{ 'Edit' if r.has_budget else 'Set' }}</summary>
+                <button class="btn btn-sm btn-text" type="button" data-open="edit-{{ r.category.id }}">{{ 'Edit' if r.has_budget else 'Set' }}</button>
+                {% call sheet('edit-' ~ r.category.id, r.category.name) %}
+                  {% if r.has_budget %}
+                    <div class="sheet-actions sheet-moves">
+                      {% for dir in ('up', 'down') %}
+                        <form class="inline" method="post" action="/budget/{{ r.category.id }}/move">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                          <input type="hidden" name="back" value="{{ back }}">
+                          <input type="hidden" name="direction" value="{{ dir }}">
+                          <button class="btn btn-sm" type="submit">{{ icon(dir) }} {{ 'Up' if dir == 'up' else 'Down' }} the list</button>
+                        </form>
+                      {% endfor %}
+                    </div>
+                  {% endif %}
                   <form method="post" action="/budget" class="mt-sm">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <input type="hidden" name="category_id" value="{{ r.category.id }}">
@@ -304,7 +292,7 @@
                       </select>
                     {% endif %}
                     {% if r.bills_cents and not r.category.is_income %}<p class="text-xs muted mt-sm">Its bills, {{ r.bills_cents | money }} a month, are in its budget already. Put here what else you expect to spend on it, if anything, for each How often.</p>{% endif %}
-                    <button class="btn btn-sm btn-primary mt-sm" type="submit">Save</button>
+                    <div class="sheet-actions"><button class="btn btn-primary" type="submit">Save</button></div>
                   </form>
                   {% if r.has_budget and not r.bills_cents %}
                     <form method="post" action="/budget/{{ r.category.id }}/remove" class="mt-sm" data-confirm="Remove {{ r.category.name }} from the budget?">
@@ -367,7 +355,7 @@
                       </ul>
                     </div>
                   {% endif %}
-                </details>
+                {% endcall %}
               </td>
             </tr>
           {% else %}
@@ -379,79 +367,81 @@
           {% endfor %}
       </table>
     </div>
+    <div class="row card-foot">
+      <button class="btn btn-sm" type="button" data-open="add-line-sheet">{{ icon('plus') }} Add a line</button>
+      <button class="btn btn-sm" type="button" data-open="add-group-sheet">{{ icon('plus') }} Add a group</button>
+    </div>
   </div>
 
-  <form class="card mt" id="add-line" method="post" action="/budget">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <input type="hidden" name="back" value="{{ back }}">
-    <h2>Add a budget line</h2>
-    <div class="form-grid">
-      <div class="field">
-        <label class="label" for="add_category">Category</label>
-        <select class="input" id="add_category" name="category_id">
-          <option value="0">New category (name it)</option>
-          {% for c in unbudgeted %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
-        </select>
-      </div>
-      <div class="field">
-        <label class="label" for="new_category">New category name</label>
-        <input class="input" id="new_category" name="new_category" maxlength="80" placeholder="Only for a new category">
-      </div>
-      <div class="field">
-        <label class="label" for="add_amount">Amount</label>
-        <input class="input" id="add_amount" name="amount" inputmode="decimal" required>
-      </div>
-      <div class="field">
-        <label class="label" for="add_cycle">How often</label>
-        <select class="input" id="add_cycle" name="cycle_months">{% for months, label in cycles.items() %}<option value="{{ months }}">{{ label }}</option>{% endfor %}</select>
-      </div>
-      <div class="field">
-        <label class="label" for="add_saved">Saved now (optional)</label>
-        <input class="input" id="add_saved" name="saved" inputmode="decimal" placeholder="For a yearly or quarterly cost">
-      </div>
-      {% if groups %}
+  {# What is set up once in a while opens over the page (D84); a link or a
+     save coming back to a form inside opens it again. #}
+  {% call sheet('add-line-sheet', 'Add a budget line') %}
+    <form id="add-line" method="post" action="/budget">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="back" value="{{ back }}">
+      <div class="form-grid">
         <div class="field">
-          <label class="label" for="add_group">Group</label>
-          <select class="input" id="add_group" name="group_id">
-            <option value="0">No group</option>
-            {% for gr in groups %}<option value="{{ gr.id }}">{{ gr.name }}</option>{% endfor %}
+          <label class="label" for="add_category">Category</label>
+          <select class="input" id="add_category" name="category_id">
+            <option value="0">New category (name it)</option>
+            {% for c in unbudgeted %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
           </select>
         </div>
-      {% endif %}
-    </div>
-    <button class="btn btn-primary" type="submit">Add budget line</button>
-    <details class="mt">
-      <summary class="text-sm">How budget lines work</summary>
-      <p class="muted text-sm mt-sm">A category's budget is the whole amount. Bills in it do not add to it: when you tick one as paid on the <a href="/bills">Bills</a> page, it comes off the budget as spent. The forecast spends what is budgeted beyond the bills, since the bills are forecast from their own dates.</p>
-      <p class="muted text-sm">For something paid every few months or once a year (rego, insurance), choose how often. Its monthly share is saved up and what you spend comes out of that, so the month you pay it is not over budget. What it holds counts as still to spend, so it is never free in your accounts. Set what it holds with Saved now, or, when a bill in the year ahead would find it short, Set saved to puts in just enough to have every bill on its due date.</p>
-      <p class="muted text-sm mb-0">Saving for something, like a holiday? Put it in a <a href="/goals">goal</a>: what a goal holds comes off what is free in your accounts, not out of the budget. A goal can also save from budget lines (utilities, yearly bills): a Put aside button on each line then spends from it and puts the money in the goal at once.</p>
-    </details>
-  </form>
+        <div class="field">
+          <label class="label" for="new_category">New category name</label>
+          <input class="input" id="new_category" name="new_category" maxlength="80" placeholder="Only for a new category">
+        </div>
+        <div class="field">
+          <label class="label" for="add_amount">Amount</label>
+          <input class="input" id="add_amount" name="amount" inputmode="decimal" required>
+        </div>
+        <div class="field">
+          <label class="label" for="add_cycle">How often</label>
+          <select class="input" id="add_cycle" name="cycle_months">{% for months, label in cycles.items() %}<option value="{{ months }}">{{ label }}</option>{% endfor %}</select>
+        </div>
+        <div class="field">
+          <label class="label" for="add_saved">Saved now (optional)</label>
+          <input class="input" id="add_saved" name="saved" inputmode="decimal" placeholder="For a yearly or quarterly cost">
+        </div>
+        {% if groups %}
+          <div class="field">
+            <label class="label" for="add_group">Group</label>
+            <select class="input" id="add_group" name="group_id">
+              <option value="0">No group</option>
+              {% for gr in groups %}<option value="{{ gr.id }}">{{ gr.name }}</option>{% endfor %}
+            </select>
+          </div>
+        {% endif %}
+      </div>
+      <div class="sheet-actions"><button class="btn btn-primary" type="submit">Add budget line</button></div>
+    </form>
+  {% endcall %}
 
-  <form class="card mt row" id="add-group" method="post" action="/budget/groups">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <input type="hidden" name="back" value="{{ back }}">
-    <label class="label grow" for="group_name">Add a group</label>
-    <input class="input w-group" id="group_name" name="name" required maxlength="80" placeholder="Bills, Living, Fun...">
-    <button class="btn" type="submit">Add group</button>
-    <p class="muted text-xs w-full">Groups put budget lines under headings with their own totals. Choose a line's group when you edit it. Tap a group's name to hide its lines and see just the totals.</p>
-  </form>
+  {% call sheet('add-group-sheet', 'Add a group') %}
+    <form id="add-group" method="post" action="/budget/groups">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="back" value="{{ back }}">
+      <p class="muted text-sm">Groups put budget lines under headings with their own totals. Choose a line's group when you edit it. Tap a group's name to hide its lines and see just the totals.</p>
+      <div class="field"><label class="label" for="group_name">Name</label><input class="input" id="group_name" name="name" required maxlength="80" placeholder="Bills, Living, Fun..."></div>
+      <div class="sheet-actions"><button class="btn btn-primary" type="submit">Add group</button></div>
+    </form>
+  {% endcall %}
 
-  <form class="card mt row" id="start-day" method="post" action="/budget/start-day">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <label class="label grow" for="start_day">Budget month starts on day</label>
-    <input class="input input-day" type="number" id="start_day" name="start_day" min="1" max="31" value="{{ start_day }}" required>
-    <button class="btn" type="submit">Save</button>
-    <p class="muted text-xs w-full">Your payday works well. A day past the end of a short month falls on its last day.</p>
-  </form>
+  {% call sheet('start-day-sheet', 'Budget month start day') %}
+    <form id="start-day" method="post" action="/budget/start-day">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <p class="muted text-sm">Your payday works well. A day past the end of a short month falls on its last day.</p>
+      <div class="field"><label class="label" for="start_day">Budget month starts on day</label><input class="input input-day" type="number" id="start_day" name="start_day" min="1" max="31" value="{{ start_day }}" required></div>
+      <div class="sheet-actions"><button class="btn btn-primary" type="submit">Save</button></div>
+    </form>
+  {% endcall %}
 
-  <form class="card mt" id="import" method="post" action="/budget/import" enctype="multipart/form-data" hx-boost="false">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <h2>Import from a spreadsheet</h2>
-    <p class="muted text-sm">An Excel (.xlsx) or CSV budget with Item, Amount and Frequency columns. Section headings and total rows are recognised; you check every line before anything is saved. <a href="/budget/template.csv" hx-boost="false">CSV template</a></p>
-    <div class="row">
-      <input class="input grow" type="file" name="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" required aria-label="Budget file">
-      <button class="btn btn-primary" type="submit">Upload and preview</button>
-    </div>
-  </form>
+  {% call sheet('import-sheet', 'Import spreadsheet') %}
+    <form id="import" method="post" action="/budget/import" enctype="multipart/form-data" hx-boost="false">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <p class="muted text-sm">An Excel (.xlsx) or CSV budget with Item, Amount and Frequency columns. Section headings and total rows are recognised; you check every line before anything is saved. <a href="/budget/template.csv" hx-boost="false">CSV template</a></p>
+      <div class="field"><input class="input" type="file" name="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" required aria-label="Budget file"></div>
+      <div class="sheet-actions"><button class="btn btn-primary" type="submit">Upload and preview</button></div>
+    </form>
+  {% endcall %}
 {% endblock %}

@@ -1,14 +1,15 @@
 {% extends "base.html" %}
-{% from "_macros.html" import money_cell %}
+{% from "_macros.html" import money_cell, help, titled, sheet, icon %}
 {% block title %}Accounts{% endblock %}
 {% block content %}
   <div class="page-head">
-    <h1>Accounts</h1>
-    <div class="row">
-      <a class="btn btn-primary" href="/accounts/new">Add account</a>
+    <h1>{% call titled('Accounts', 'accounts', 'About accounts and goals') %}One account can hold several things: a trip, general savings, an emergency fund. Keep the account's real balance here and split it into <a href="/goals">goals</a>; what is left over shows as unallocated.{% endcall %}</h1>
+    {% set active = accounts | rejectattr('archived') | list %}
+    <div class="row head-actions">
+      <a class="btn" href="/accounts/new">{{ icon('plus') }} Add account</a>
+      {% if active %}<button class="btn btn-primary fab" type="button" data-open="balances-sheet">{{ icon('pencil') }} Update balances</button>{% endif %}
     </div>
   </div>
-  <div class="grid grid-21">
   <div class="card">
     <div class="table-wrap">
       <table class="stack-table cols-3">
@@ -43,12 +44,11 @@
       </table>
     </div>
   </div>
-  {% set active = accounts | rejectattr('archived') | list %}
   {% if active %}
-    <form class="card" method="post" action="/accounts/balances">
+    {% call sheet('balances-sheet', 'Update balances') %}
+    <form id="balances" method="post" action="/accounts/balances">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <h2>Update balances</h2>
-      <p class="muted text-sm">Type in what each account is at today, from your banking app. Credit cards owing money are negative. Until you next do, bills you mark paid, payslips you add and spending you take off the budget move them.</p>
+      <p class="muted text-sm">{% call titled('From your banking app.', 'balances', 'About updating balances') %}Type in what each account is at today, from your banking app. Credit cards owing money are negative. Until you next do, bills you mark paid, payslips you add and spending you take off the budget move them.{% endcall %}</p>
       <div class="form-grid one-col">
         {% for a in active %}
           <div class="field">
@@ -57,9 +57,8 @@
           </div>
         {% endfor %}
       </div>
-      <button class="btn btn-primary" type="submit">Save balances</button>
+      <div class="sheet-actions"><button class="btn btn-primary" type="submit">Save balances</button></div>
     </form>
+    {% endcall %}
   {% endif %}
-  </div>
-  <p class="muted text-sm mt">One account can hold several things: a trip, general savings, an emergency fund. Keep the account's real balance here and split it into <a href="/goals">goals</a>; what is left over shows as unallocated.</p>
 {% endblock %}

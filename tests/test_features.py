@@ -633,7 +633,7 @@ def test_spending_is_taken_off_the_budget_by_hand(env: Env) -> None:
     # A refund puts money back.
     a.post('/budget/spend', data={'category_id': str(groceries), 'amount': '-60'})
     page = a.get('/budget?month=2026-10').text
-    assert '$390.00' in page and '$10.00' in page and 'nothing over' in page
+    assert '$390.00' in page and '$10.00' in page and 'over in all' not in page
     # Removing an entry puts it back too; the next month starts full.
     with env.db() as db:
         sid = db.execute(select(BudgetSpend.id).where(BudgetSpend.note == 'Coles')).scalar_one()
@@ -800,7 +800,7 @@ def test_a_paid_bill_comes_off_its_category(env: Env) -> None:
     assert '$200.00 a month of bills</a> and $100.00 on top' in page and 'bills paid' not in page
     a.post(f'/bills/{bill}/occurrence/2026-10-20/paid')
     page = a.get('/budget').text
-    assert '$200.00 bills paid' in page and 'nothing over' in page
+    assert '$200.00 bills paid' in page and 'over in all' not in page
     # The budget stays 300; 100 of it is left.
     assert '$300.00' in page and '$100.00' in page
 
@@ -924,7 +924,7 @@ def test_a_bill_makes_its_category_a_budget_line(env: Env) -> None:
         rows = budgeting.rows(db, user, start, end)
         s = budgeting.summary(rows, 0)
     assert (s.budget_cents, s.bills_cents, s.spent_cents) == (200_00, 200_00, 200_00)
-    assert '$200.00 of it bills, the rest estimates' in a.get('/budget').text
+    assert '$200.00 is bills and the rest estimates' in a.get('/budget').text
 
 
 def _saved(env: Env, user: User, month: date) -> dict[str, tuple[int | None, str]]:

@@ -123,7 +123,11 @@ def budget_history(
 
 def _back(back: str, anchor: str = '') -> str:
     """Back to the budget page, at `anchor` so a save does not leave the person
-    wherever the page's new height happens to put them."""
+    wherever the page's new height happens to put them. A spend can be taken
+    off from the dashboard too (D84): back there, its sheet open again only
+    if the spend needs putting right."""
+    if back.split('#', 1)[0] == '/':
+        return '/#spend' if anchor == 'spend' else '/'
     page = back.split('#', 1)[0] if back.startswith('/budget') else '/budget'
     return f'{page}#{anchor}' if anchor else page
 
@@ -428,7 +432,8 @@ def add_spend(
     has = ledger.held(db, user, spend, today)
     if has is not None:
         flash += f'. The balance typed in for {has[0]} on {has[1].strftime("%d %b")} already has it'
-    return redirect(target, flash=flash, request=request)
+    # Done: back to the line it came off, its sheet closed (D84).
+    return redirect(_back(back, f'line-{cat.id}'), flash=flash, request=request)
 
 
 @router.post('/budget/spend/{spend_id}')
@@ -532,9 +537,7 @@ def save_start_day(
     settings_for(db, user).budget_start_day = start_day
     db.flush()
     return redirect(
-        '/budget#start-day',
-        flash=f'Your budget month now starts on day {start_day}',
-        request=request,
+        '/budget', flash=f'Your budget month now starts on day {start_day}', request=request
     )
 
 

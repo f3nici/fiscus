@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon %}
+{% from "_macros.html" import icon, help, titled %}
 {% block title %}Budget history{% endblock %}
 {% macro month_name(m) -%}
   {{ m.start | d('month') if m.start.day == 1 else (m.start | d('dm')) ~ ' to ' ~ (m.end | d('dm')) }}
@@ -21,7 +21,7 @@
   {% else %}
     {% if pace %}
       <section class="card mb" id="pace">
-        <h2>Day-to-day spending</h2>
+        <h2>{% call titled('Day-to-day spending', 'pace', 'About day-to-day spending') %}What you take off the budget by hand: groceries, fuel and the like. Bills, loan repayments and money put aside into goals are left out, since they are known amounts.{% endcall %}</h2>
         <div class="pace">
           <div>
             <div class="value num">{{ pace.now_cents | money }}</div>
@@ -33,7 +33,6 @@
             Last month came to {{ pace.then_total_cents | money }} in all.
           </p>
         </div>
-        <p class="card-note">What you take off the budget by hand: groceries, fuel and the like. Bills, loan repayments and money put aside into goals are left out, since they are known amounts.</p>
       </section>
     {% endif %}
 
@@ -73,7 +72,7 @@
     </section>
 
     <section class="card mt" id="months">
-      <h2>Month by month</h2>
+      <h2>{% call titled('Month by month', 'months', 'About in and out') %}In is your payslips by the day they were paid, and income taken off an income line. Out is what the budget counts as spent: what you take off by hand, bills marked paid and home loan repayments. Tap a month to open its budget.{% endcall %}</h2>
       <div class="table-wrap">
         <table class="stack-table cols-3">
           <thead><tr><th>Budget month</th><th class="num">In</th><th class="num">Out</th><th class="num">Left over</th></tr></thead>
@@ -89,11 +88,10 @@
           </tbody>
         </table>
       </div>
-      <p class="card-note">In is your payslips by the day they were paid, and income taken off an income line. Out is what the budget counts as spent: what you take off by hand, bills marked paid and home loan repayments. Tap a month to open its budget.</p>
     </section>
 
     <section class="card mt" id="by-line">
-      <h2>By line</h2>
+      <h2>{% call titled('By line', 'by-line', 'About a year at this pace') %}{% if h.complete %}A year at this pace is what you took off each line by hand, on average over the {{ h.complete | length }} budget month{{ '' if h.complete | length == 1 else 's' }} gone by, for a year, plus its bills at what they come to in a year. A month is a twelfth of it.{% else %}A year at this pace shows once a budget month has gone by.{% endif %}{% endcall %}</h2>
       <div class="table-wrap">
         <table class="stack-table cols-3 lines-table">
           <thead><tr><th>Line</th><th class="num">A month</th><th class="num">A year at this pace</th><th class="num">Last {{ h.recorded | length }} month{{ '' if h.recorded | length == 1 else 's' }}</th></tr></thead>
@@ -117,7 +115,6 @@
           </tbody>
         </table>
       </div>
-      <p class="card-note">{% if h.complete %}A year at this pace is what you took off each line by hand, on average over the {{ h.complete | length }} budget month{{ '' if h.complete | length == 1 else 's' }} gone by, for a year, plus its bills at what they come to in a year. A month is a twelfth of it.{% else %}A year at this pace shows once a budget month has gone by.{% endif %}</p>
     </section>
   {% endif %}
 {% endblock %}

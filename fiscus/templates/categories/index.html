@@ -1,8 +1,10 @@
 {% extends "base.html" %}
+{% from "_macros.html" import sheet, icon %}
 {% block title %}Categories{% endblock %}
 {% block content %}
   <div class="page-head">
     <h1>Categories</h1>
+    <button class="btn btn-primary fab" type="button" data-open="category-sheet">{{ icon('plus') }} Add category</button>
   </div>
   <div class="card">
       <div class="table-wrap">
@@ -19,40 +21,39 @@
                   {% if c.is_deductible %}<span class="pill pill-teal">Deductible</span>{% endif %}
                   {% if c.is_transfer %}<span class="pill">Transfer</span>{% endif %}
                 </td>
-                <td class="cell-full">
-                  <details>
-                    <summary class="text-sm">Edit</summary>
-                    <form method="post" action="/categories/{{ c.id }}" class="mt-sm">
+                <td class="cell-full cell-actions">
+                  <button class="btn btn-sm btn-text" type="button" data-open="category-{{ c.id }}">Edit</button>
+                  {% call sheet('category-' ~ c.id, c.name) %}
+                    <form method="post" action="/categories/{{ c.id }}">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                      <input class="input" name="name" value="{{ c.name }}" required maxlength="80" aria-label="Name">
-                      <label class="check mt-sm"><input type="checkbox" name="is_income" value="true" {{ 'checked' if c.is_income }}> Income</label>
+                      <div class="field"><label class="label" for="category-name-{{ c.id }}">Name</label><input class="input" id="category-name-{{ c.id }}" name="name" value="{{ c.name }}" required maxlength="80"></div>
+                      <label class="check"><input type="checkbox" name="is_income" value="true" {{ 'checked' if c.is_income }}> Income</label>
                       <label class="check"><input type="checkbox" name="is_business" value="true" {{ 'checked' if c.is_business }}> Business (sole trader)</label>
                       <label class="check"><input type="checkbox" name="is_deductible" value="true" {{ 'checked' if c.is_deductible }}> Tax deductible</label>
                       <label class="check"><input type="checkbox" name="is_transfer" value="true" {{ 'checked' if c.is_transfer }}> Transfer between my accounts</label>
-                      <button class="btn btn-sm btn-primary" type="submit">Save</button>
+                      <div class="sheet-actions"><button class="btn btn-primary" type="submit">Save</button></div>
                     </form>
-                    <form method="post" action="/categories/{{ c.id }}/delete" class="mt-sm" data-confirm="Delete {{ c.name }}? Its budget line and what was taken off it go too. What that took off your accounts stays off.">
+                    <form method="post" action="/categories/{{ c.id }}/delete" data-confirm="Delete {{ c.name }}? Its budget line and what was taken off it go too. What that took off your accounts stays off.">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                       <button class="btn btn-sm btn-danger" type="submit">Delete</button>
                     </form>
-                  </details>
+                  {% endcall %}
                 </td>
               </tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
-      <h3 class="mt">New category</h3>
-      <form method="post" action="/categories">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="field"><input class="input" name="name" placeholder="Name" required maxlength="80" aria-label="Name"></div>
-        <div class="row">
-          <label class="check"><input type="checkbox" name="is_income" value="true"> Income</label>
-          <label class="check"><input type="checkbox" name="is_business" value="true"> Business</label>
-          <label class="check"><input type="checkbox" name="is_deductible" value="true"> Deductible</label>
-          <label class="check"><input type="checkbox" name="is_transfer" value="true"> Transfer</label>
-        </div>
-        <button class="btn btn-primary" type="submit">Add category</button>
-      </form>
   </div>
+  {% call sheet('category-sheet', 'Add a category') %}
+    <form id="new-category" method="post" action="/categories">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field"><label class="label" for="new-category-name">Name</label><input class="input" id="new-category-name" name="name" required maxlength="80"></div>
+      <label class="check"><input type="checkbox" name="is_income" value="true"> Income</label>
+      <label class="check"><input type="checkbox" name="is_business" value="true"> Business (sole trader)</label>
+      <label class="check"><input type="checkbox" name="is_deductible" value="true"> Tax deductible</label>
+      <label class="check"><input type="checkbox" name="is_transfer" value="true"> Transfer between my accounts</label>
+      <div class="sheet-actions"><button class="btn btn-primary" type="submit">Add category</button></div>
+    </form>
+  {% endcall %}
 {% endblock %}

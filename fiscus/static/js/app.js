@@ -34,7 +34,7 @@
   // blurs them all (D80). The choice is kept for the device in a cookie the
   // server reads, so a page comes already hidden. Charts mask their own.
   const MONEY = /[-+]?\$\d[\d,]*(?:\.\d+)?(?:[km](?![a-z]))?/g;
-  const KEEP = 'script, style, textarea, option, title, svg, .amt, .uplot';
+  const KEEP = 'script, style, textarea, option, title, svg, .amt, .uplot, .figure';
   function wrapAmounts(root) {
     const base = root && root.nodeType === 1 ? root : document.body;
     if (!base) return;
@@ -410,8 +410,13 @@
   document.addEventListener('htmx:beforeRequest', (e) => {
     const elt = e.detail.elt;
     if (!elt || elt.tagName !== 'FORM' || (elt.getAttribute('method') || '').toLowerCase() !== 'post') return;
+    // Where each thing was, and whether any of it was on screen: a line with
+    // its Edit panel open can be taller than a phone's screen (D83).
     const tops = {};
-    document.querySelectorAll('main [id]').forEach((el) => { tops[el.id] = el.getBoundingClientRect().top; });
+    document.querySelectorAll('main [id]').forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.height && r.bottom > 0 && r.top < window.innerHeight) tops[el.id] = r.top;
+    });
     place = { tops };
   });
   document.addEventListener('htmx:afterSettle', () => {
@@ -424,10 +429,59 @@
       const el = id && document.getElementById(id);
       if (!el || !(id in tops)) return;
       const was = tops[id];
-      if (was < 0 || was > window.innerHeight) return;
       window.scrollBy({ top: el.getBoundingClientRect().top - was, behavior: 'instant' });
     }, 0);
   });
+
+  // ------------------------------------------------------------ the sheets
+  // A form over the page (D84): opened by a button naming it, by a link or a
+  // save coming back to something inside it, or by the page (data-autoshow).
+  function openSheet(d) {
+    if (!d || d.open) return;
+    document.querySelectorAll('dialog.sheet[open]').forEach((o) => o.close());
+    document.querySelectorAll('details.pick[open]').forEach((o) => { o.open = false; });
+    d.showModal();
+  }
+  document.addEventListener('click', (e) => {
+    const opener = e.target.closest('[data-open]');
+    if (opener) {
+      e.preventDefault();
+      openSheet(document.getElementById(opener.getAttribute('data-open')));
+      return;
+    }
+    // Its own close button, or a tap on the dimmed page around it.
+    const d = e.target.closest && e.target.closest('dialog.sheet');
+    if (d && d.open && (e.target === d || e.target.closest('[data-close]'))) d.close();
+  });
+  function autoshow(root) {
+    const d = (root.querySelector ? root : document).querySelector('dialog.sheet[data-autoshow]');
+    if (d) openSheet(d);
+  }
+
+  // ------------------------------------------------- open what a link is to
+  // A part of the page folded away (D83) opens when a link, or a save coming
+  // back, goes to something inside it.
+  function unfold() {
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    const el = id && document.getElementById(id);
+    if (!el) return;
+    const sheet = el.closest('dialog.sheet');
+    if (sheet) {
+      openSheet(sheet);
+      return;
+    }
+    let shut = false;
+    for (let d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) {
+      if (!d.open) {
+        d.open = true;
+        shut = true;
+      }
+    }
+    if (shut) el.scrollIntoView({ block: 'start' });
+  }
+  window.addEventListener('hashchange', unfold);
+  document.addEventListener('DOMContentLoaded', unfold);
+  document.addEventListener('htmx:afterSettle', () => setTimeout(unfold, 0));
 
   // ------------------------------------------------------------ copy links
   document.addEventListener('click', (e) => {
@@ -546,6 +600,7 @@
   function init(root) {
     wrapAmounts(root);
     showKind(root);
+    autoshow(root);
     const flash = root.querySelector && root.querySelector('[data-flash]');
     if (flash && flash.textContent.trim()) toast(flash.textContent.trim());
   }

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import budget_meter, status_pill, estimate %}
+{% from "_macros.html" import budget_meter, status_pill, estimate, help, titled, figure, icon, sheet %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
   {% set next = namespace(e=none) %}
@@ -9,8 +9,11 @@
       <h1>G'day, {{ user.display_name }}</h1>
       <span class="sub">{{ today | d('long') }}{% if next.e %} · next out: {{ next.e.title }}, {{ (-next.e.amount_cents) | money }} on {{ next.e.date.strftime('%a') }} {{ next.e.date | d('dm') }}{% endif %}</span>
     </div>
-    {% if spending %}<a class="btn btn-primary" href="/budget#spend">Take off a budget</a>{% endif %}
+    {% if spend_cats %}<button class="btn btn-primary fab" type="button" data-open="spend-sheet">{{ icon('plus') }} Take off a budget</button>{% endif %}
   </div>
+  {% if spend_cats %}
+    {% call sheet('spend-sheet', 'Take off a budget') %}{% include "budget/_spend.html" %}{% endcall %}
+  {% endif %}
 
   {% if not has_any %}
     <div class="card mb">
@@ -54,10 +57,9 @@
 
   <div class="kpis cols-5">
     <div class="stat lead">
-      <div class="label">Free to spend</div>
+      <div class="label">{% call titled('Free to spend', 'free', 'About free to spend') %}What your accounts hold after goals and the budget to {{ budget_end | d('dm') }}: money you can spend without taking it from anything planned. <a class="help-more" href="/budget">Open the budget</a>{% endcall %}</div>
       {% if accounts %}
-        <div class="value {{ 'neg' if free.days[0] < 0 else '' }}">{{ free.days[0] | money }}</div>
-        <span class="text-sm">after goals and the budget to {{ budget_end | d('dm') }} · <a href="/budget">Budget</a></span>
+        <div class="value {{ 'neg' if free.days[0] < 0 else '' }}">{{ figure(free.days[0]) }}</div>
       {% else %}
         <div class="value muted">-</div><a class="text-sm" href="/accounts/new">Add your accounts</a>
       {% endif %}
@@ -65,34 +67,32 @@
     <div class="stat">
       <div class="label">All accounts</div>
       <div class="value">{{ total | money }}</div>
-      <a class="text-sm" href="/accounts">{{ accounts | length }} account{{ '' if accounts | length == 1 else 's' }}</a>
     </div>
     <div class="stat">
-      <div class="label">Unbudgeted (extra)</div>
+      <div class="label">{% call titled('Unbudgeted (extra)', 'unbudgeted', 'About unbudgeted') %}{{ budget.expected_cents | money }} to earn, {{ budget.budget_cents | money }} budgeted this budget month. Above nought, pay not yet given a job; below, more budgeted than you expect to earn.{% endcall %}</div>
       {% if budget.budget_cents or budget.expected_cents %}
         <div class="value {{ 'neg' if budget.unbudgeted_cents < 0 else '' }}">{{ budget.unbudgeted_cents | money }}</div>
-        <span class="text-sm">{{ budget.expected_cents | money }} to earn, {{ budget.budget_cents | money }} budgeted</span>
       {% else %}
         <div class="value muted">-</div><a class="text-sm" href="/budget">Set a budget</a>
       {% endif %}
     </div>
     <div class="stat">
-      <div class="label">Tax set aside {{ estimate() }}</div>
+      <div class="label">Tax set aside</div>
       {% if tax %}
         <div class="value">{{ tax.set_aside_actual_cents | money }}</div>
-        <span class="text-sm">should be {{ tax.should_set_aside_cents | money }}{% if tax.set_aside_gap_cents < 0 %} · <span class="neg">{{ (-tax.set_aside_gap_cents) | money }} short</span>{% endif %} · <a href="/tax">Tax</a></span>
+        <span class="text-sm">{{ estimate() }} should be {{ tax.should_set_aside_cents | money }}{% if tax.set_aside_gap_cents < 0 %} · <span class="neg">{{ (-tax.set_aside_gap_cents) | money }} short</span>{% endif %}</span>
       {% else %}
         <div class="value muted">-</div><span class="text-sm">No tax table for this year</span>
       {% endif %}
     </div>
     <div class="stat">
-      <div class="label">Offset saved {{ estimate() }}</div>
+      <div class="label">Offset saved</div>
       {% if loans and not (loans | selectattr('started') | list) %}
         <div class="value muted">-</div><span class="text-sm">Loan starts {{ loans[0].loan.start_date | d }}</span>
       {% elif loans %}
         <div class="value">{{ loans | sum(attribute='saved_month_cents') | money }}</div>
         {% set counted_from = loans | map(attribute='saved_year_from') | select | list %}
-        <span class="text-sm">this month, {{ loans | sum(attribute='saved_year_cents') | money }} this financial year{% if counted_from %} (since {{ counted_from | max | d('dm') }}){% endif %}</span>
+        <span class="text-sm">{{ estimate() }} this month, {{ loans | sum(attribute='saved_year_cents') | money }} this financial year{% if counted_from %} (since {{ counted_from | max | d('dm') }}){% endif %}</span>
       {% else %}
         <div class="value muted">-</div><a class="text-sm" href="/loans/new">Add your home loan</a>
       {% endif %}
@@ -102,7 +102,7 @@
   <div class="grid grid-21 mt">
     <div class="stack">
       <section class="card" id="next-14">
-        <div class="card-head"><h2>Next 14 days</h2><a class="aside" href="/calendar">Calendar</a></div>
+        <div class="card-head"><h2>{% call titled('Next 14 days', 'next-14', 'About the next 14 days') %}What is due and what is paid in, day by day. The figure under each day is all your accounts once that day is through.{% endcall %}</h2><a class="aside" href="/calendar">Calendar</a></div>
         <ol class="ledger">
           {% for day in upcoming if day.events %}
             <li class="day">
@@ -116,7 +116,7 @@
                   </div>
                 {% endfor %}
                 {% if day.balance is not none %}
-                  <div class="after"><span>All accounts after</span><span class="num {{ 'neg' if day.balance < 0 else '' }}">{{ day.balance | money }}</span></div>
+                  <div class="after"><span class="num {{ 'neg' if day.balance < 0 else '' }}" title="All accounts after">{{ day.balance | money }}</span></div>
                 {% endif %}
               </div>
             </li>
@@ -130,8 +130,7 @@
         <div class="card-head"><h2>Free to spend, next 3 months {{ estimate() }}</h2><a class="aside" href="/forecast">Forecast</a></div>
         <div class="chart compact" data-forecast-chart data-compact data-chart="{{ chart }}"></div>
         <div class="chart-foot num">
-          <span>Today {{ free.days[0] | money }}</span>
-          <span>{{ forecast.dates[-1] | d('dm') }}: {{ free.days[-1] | money }}</span>
+          <span>By {{ forecast.dates[-1] | d('dm') }}: {{ free.days[-1] | money }}</span>
         </div>
       </section>
     </div>

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import money_cell, status_pill %}
+{% from "_macros.html" import money_cell, status_pill, icon %}
 {% block title %}Bills{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -9,13 +9,13 @@
     </div>
     <div class="row">
       <a class="btn" href="/bills/import">Import</a>
-      <a class="btn btn-primary" href="/bills/new">Add bill</a>
+      <a class="btn btn-primary fab" href="/bills/new">{{ icon('plus') }} Add bill</a>
     </div>
   </div>
   {% with back="/bills" %}{% include "bills/_overdue.html" %}{% endwith %}
   <div class="card mt">
     <div class="table-wrap">
-      <table class="stack-table cols-3">
+      <table class="stack-table cols-3 bills-table">
         <thead><tr><th>Bill</th><th>Category</th><th>How often</th><th class="num">Amount</th><th class="num">Per month</th><th>Next due</th><th></th></tr></thead>
         <tbody>
           {% for b in bills %}
@@ -25,12 +25,14 @@
                 <a href="/bills/{{ b.id }}">{{ b.name }}</a>
                 {% if b.varies %}<span class="pill">Varies</span>{% endif %}
                 {% if not b.active %}<span class="pill">Inactive</span>{% endif %}
+                {# On a phone the other columns fold into this line (D83). #}
+                <div class="text-xs muted narrow-only">{{ freq[b.frequency] }}{% if monthly[b.id] and b.frequency != 'monthly' %}, {{ monthly[b.id] | money }} a month{% endif %}{% if b.category_id in cats %} · {{ cats[b.category_id] }}{% endif %}</div>
               </td>
-              <td data-label="Category">{% if b.category_id in cats %}<a href="/bills?category={{ b.category_id }}">{{ cats[b.category_id] }}</a>{% endif %}</td>
-              <td data-label="How often">{{ freq[b.frequency] }}</td>
-              <td class="num" data-label="Amount">{{ b.amount_cents | money }}</td>
-              <td class="num" data-label="Per month">{{ monthly[b.id] | money if monthly[b.id] else '-' }}</td>
-              <td data-label="Next due">{% if n %}{{ n.due | d }}{% elif b.id in later %}{{ later[b.id] | d }}{% endif %}</td>
+              <td class="wide-only" data-label="Category">{% if b.category_id in cats %}<a href="/bills?category={{ b.category_id }}">{{ cats[b.category_id] }}</a>{% endif %}</td>
+              <td class="wide-only" data-label="How often">{{ freq[b.frequency] }}</td>
+              <td class="num cell-amount" data-label="Amount">{{ b.amount_cents | money }}</td>
+              <td class="num wide-only" data-label="Per month">{{ monthly[b.id] | money if monthly[b.id] else '-' }}</td>
+              <td class="cell-due" data-label="Next due">{% if n %}{{ n.due | d }}{% elif b.id in later %}{{ later[b.id] | d }}{% endif %}</td>
               <td class="cell-status">{% if n %}{{ status_pill(n.status) }}{% endif %}</td>
             </tr>
           {% else %}
