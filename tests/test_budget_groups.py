@@ -265,3 +265,40 @@ def test_each_save_comes_back_to_what_it_changed(env: Env) -> None:
     assert resp.headers['location'] == '/'
     resp = a.post('/budget/spend', data={'back': '/', 'category_id': str(fun), 'amount': 'x'})
     assert resp.headers['location'] == '/#spend'
+
+
+def test_most_used_first() -> None:
+    """The most used come first, at most `top` of them, then the rest as given
+    (D85); never used is not most used."""
+
+    class C:
+        def __init__(self, id: int) -> None:
+            self.id = id
+
+    items = [C(1), C(2), C(3), C(4)]
+    most, rest = arrange.by_use(items, {3: 5, 2: 9, 4: 0}, top=5)
+    assert [x.id for x in most] == [2, 3] and [x.id for x in rest] == [1, 4]
+    most, rest = arrange.by_use(items, {1: 1, 2: 2, 3: 3}, top=2)
+    assert [x.id for x in most] == [3, 2] and [x.id for x in rest] == [1, 4]
+    assert arrange.by_use(items, {}) == ([], items)
+
+
+def test_categories_to_take_off_come_most_used_first(env: Env) -> None:
+    a = env.login(env.user('alex'))
+    for name in ('Groceries', 'Fuel', 'Dining out'):
+        a.post('/budget', data={'new_category': name, 'amount': '100'})
+    for name, times in (('Fuel', 3), ('Dining out', 1)):
+        for _ in range(times):
+            a.post('/budget/spend', data={'category_id': str(_cat(env, name)), 'amount': '5'})
+    page = a.get('/budget').text
+    sel = page[
+        page.index('id="spend_category"') : page.index(
+            '</select>', page.index('id="spend_category"')
+        )
+    ]
+    most = sel[sel.index('label="Most used"') : sel.index('label="All categories"')]
+    assert most.index('>Fuel<') < most.index('>Dining out<') and 'Groceries' not in most
+    assert '>Groceries<' in sel[sel.index('label="All categories"') :]
+    # The dashboard's sheet orders them the same way.
+    dash = a.get('/').text
+    assert 'label="Most used"><option value="' + str(_cat(env, 'Fuel')) in dash

@@ -458,6 +458,136 @@
     if (d) openSheet(d);
   }
 
+  // ------------------------------------------------------ searchable lists
+  // A list of eight choices or more opens over the page with a search box
+  // (D85): type to narrow it, tap to choose. Categories come most used
+  // first (the page orders them). The select stays in its form, hidden, so
+  // the form posts as it did, and as it does without this script.
+  const MANY = 8;
+  function chosenText(sel) {
+    const o = sel.options[sel.selectedIndex];
+    return o ? o.textContent.trim() : '';
+  }
+  function labelOf(sel) {
+    const l = sel.labels && sel.labels[0];
+    return ((l && l.textContent) || sel.getAttribute('aria-label') || 'Choose').trim();
+  }
+  function enhanceSelects(root) {
+    const scope = root.querySelectorAll ? root : document;
+    scope.querySelectorAll('select.input:not([data-plain]):not([data-picker]):not([multiple])').forEach((sel) => {
+      if (sel.options.length < MANY) return;
+      sel.dataset.picker = '1';
+      sel.tabIndex = -1;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'input picker-btn';
+      const text = document.createElement('span');
+      btn.appendChild(text);
+      const show = () => {
+        text.textContent = chosenText(sel);
+        btn.setAttribute('aria-label', labelOf(sel) + ': ' + chosenText(sel));
+      };
+      show();
+      sel.addEventListener('change', show);
+      btn.addEventListener('click', () => openPicker(sel));
+      sel.after(btn);
+    });
+  }
+
+  let picker = null;
+  function pickerSheet() {
+    if (picker && picker.isConnected) return picker;
+    picker = document.createElement('dialog');
+    picker.className = 'sheet picker';
+    picker.setAttribute('aria-labelledby', 'picker-title');
+    picker.innerHTML = '<div class="sheet-body"><div class="sheet-head"><h2 id="picker-title"></h2>'
+      + '<button class="icon-btn" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>'
+      + '<input class="input picker-search" type="search" placeholder="Search" aria-label="Search" autocomplete="off" enterkeyhint="done"></div>'
+      + '<ul class="picker-list" role="listbox"></ul><p class="picker-none muted hidden">Nothing matches.</p></div>';
+    document.body.appendChild(picker);
+    const search = picker.querySelector('.picker-search');
+    search.addEventListener('input', () => filterPicker(search.value));
+    search.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const first = picker.querySelector('.picker-option:not(.hidden)');
+      if (first) first.click();
+    });
+    return picker;
+  }
+  function filterPicker(text) {
+    const q = text.trim().toLowerCase();
+    let any = false;
+    picker.querySelectorAll('.picker-list > li').forEach((li) => {
+      if (li.classList.contains('picker-group')) return;
+      const on = !q || li.textContent.toLowerCase().includes(q);
+      li.classList.toggle('hidden', !on);
+      li.querySelector('.picker-option').classList.toggle('hidden', !on);
+      any = any || on;
+    });
+    // A group's heading only while something under it shows.
+    picker.querySelectorAll('.picker-group').forEach((g) => {
+      let n = g.nextElementSibling;
+      let shown = false;
+      while (n && !n.classList.contains('picker-group')) {
+        if (!n.classList.contains('hidden')) shown = true;
+        n = n.nextElementSibling;
+      }
+      g.classList.toggle('hidden', !shown);
+    });
+    picker.querySelector('.picker-none').classList.toggle('hidden', any);
+  }
+  function openPicker(sel) {
+    const d = pickerSheet();
+    d.querySelector('#picker-title').textContent = labelOf(sel);
+    const list = d.querySelector('.picker-list');
+    list.textContent = '';
+    const add = (o) => {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'picker-option';
+      b.setAttribute('role', 'option');
+      b.setAttribute('aria-selected', String(o.selected));
+      b.textContent = o.textContent.trim();
+      b.addEventListener('click', () => {
+        sel.selectedIndex = o.index;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        d.close();
+      });
+      li.appendChild(b);
+      list.appendChild(li);
+    };
+    Array.from(sel.children).forEach((c) => {
+      if (c.tagName === 'OPTGROUP') {
+        const g = document.createElement('li');
+        g.className = 'picker-group';
+        g.textContent = c.label;
+        list.appendChild(g);
+        Array.from(c.children).forEach(add);
+      } else if (c.tagName === 'OPTION') {
+        add(c);
+      }
+    });
+    const search = d.querySelector('.picker-search');
+    search.value = '';
+    filterPicker('');
+    d.showModal();
+    // A keyboard rises only where there is one already: not on a phone.
+    if (window.matchMedia('(pointer: fine)').matches) search.focus();
+    const on = list.querySelector('[aria-selected="true"]');
+    if (on) on.scrollIntoView({ block: 'nearest' });
+  }
+  // A select's own label opens its list too.
+  document.addEventListener('click', (e) => {
+    const label = e.target.closest && e.target.closest('label[for]');
+    if (!label) return;
+    const sel = document.getElementById(label.getAttribute('for'));
+    if (!sel || !sel.dataset.picker) return;
+    e.preventDefault();
+    openPicker(sel);
+  });
+
   // ------------------------------------------------- open what a link is to
   // A part of the page folded away (D83) opens when a link, or a save coming
   // back, goes to something inside it.
@@ -599,6 +729,7 @@
 
   function init(root) {
     wrapAmounts(root);
+    enhanceSelects(root);
     showKind(root);
     autoshow(root);
     const flash = root.querySelector && root.querySelector('[data-flash]');

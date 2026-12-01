@@ -13,6 +13,7 @@ from fiscus.clock import Clock, utcnow_naive
 from fiscus.models import (
     Account,
     AccountBalance,
+    Bill,
     BillPayment,
     Budget,
     BudgetSpend,
@@ -393,6 +394,32 @@ def keep_repaid(db: Session, user: User, loan_id: int) -> None:
 
 def categories(db: Session, user: User) -> list[Category]:
     return list(db.execute(owned(Category, user).order_by(Category.name)).scalars())
+
+
+def spend_usage(db: Session, user: User, today: date) -> dict[int, int]:
+    """How often each category had spending taken off it in the last year,
+    so the ones used most come first where a category is chosen (D85)."""
+    return {
+        int(cid): int(n)
+        for cid, n in db.execute(
+            select(BudgetSpend.category_id, func.count())
+            .where(BudgetSpend.user_id == user.id, BudgetSpend.date >= today - timedelta(days=365))
+            .group_by(BudgetSpend.category_id)
+        )
+    }
+
+
+def bill_usage(db: Session, user: User) -> dict[int, int]:
+    """How many bills each category holds, for choosing a bill's (D85)."""
+    return {
+        int(cid): int(n)
+        for cid, n in db.execute(
+            select(Bill.category_id, func.count())
+            .where(Bill.user_id == user.id, Bill.category_id.is_not(None))
+            .group_by(Bill.category_id)
+        )
+        if cid is not None
+    }
 
 
 def category_named(db: Session, user: User, name: str) -> Category:

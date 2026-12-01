@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, budget_meter, help, titled, figure, sheet, more_menu %}
+{% from "_macros.html" import icon, budget_meter, help, titled, figure, sheet, more_menu, category_options %}
 {% block title %}Budget{% endblock %}
 {% block content %}
   {% set back = '/budget?month=' ~ start.strftime('%Y-%m') %}
@@ -325,7 +325,7 @@
                                 <label class="label" for="spend-cat-{{ s.id }}">Category</label>
                                 <select class="input" id="spend-cat-{{ s.id }}" name="category_id">
                                   {% if r.category not in spend_cats %}<option value="{{ r.category.id }}" selected>{{ r.category.name }}</option>{% endif %}
-                                  {% for c in spend_cats %}<option value="{{ c.id }}" {{ 'selected' if c.id == s.category_id else '' }}>{{ c.name }}</option>{% endfor %}
+                                  {{ category_options(spend_cats, usage, s.category_id) }}
                                 </select>
                                 <label class="label mt-sm" for="spend-amount-{{ s.id }}">Amount spent</label>
                                 <input class="input" id="spend-amount-{{ s.id }}" name="amount" inputmode="decimal" required value="{{ s.amount_cents | money_plain }}">

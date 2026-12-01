@@ -42,7 +42,8 @@ hand (D35); bottom tabs the person chooses, every screen in a menu that
 slides in, and pages sliding between screens (D67); Material, kept quiet: tonal
 surfaces, pill buttons, and what only explains behind a question mark (`help`),
 light or dark as the device is set (D68, D83); forms open in sheets, a screen's
-main action floating on a phone (D84). Since D25 the budget is kept by hand (spending taken off,
+main action floating on a phone (D84); long lists search, categories most used
+first (D85). Since D25 the budget is kept by hand (spending taken off,
 balances typed in); the transactions, statement import, rules and matching
 screens went in D37 and Square sync in D55. Bills and loan repayments
 marked paid, payslips, budget spends and money taken out of goals still
@@ -222,6 +223,10 @@ FISCUS_DATA_DIR=./data FISCUS_BASE_URL=http://localhost:8000 python -m fiscus
   screen's main action is `btn btn-primary fab`: by the title on a wide
   screen, floating above the tabs on a phone. Rare actions go in
   `more_menu`. Browser tests open a sheet before filling its form.
+- **A select of eight options or more becomes a searchable picker** (D85,
+  `app.js`); mark one `data-plain` to keep it a dropdown. The select stays
+  in the form and posts; tests read and set it as before, or tap
+  `.picker-btn`. Categories to choose use `category_options(cats, usage)`.
 - **Pages slide only on a boosted GET to another screen** (`app.js`, D67):
   it sets `transition:true` on that one swap. Saves, sheets and fragments
   never slide. `.topbar`, `.bottom-nav` and `.sidebar` have a

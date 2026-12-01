@@ -117,6 +117,7 @@ def _form(
             'freq': FREQ_LABELS,
             'accounts': ledger.accounts(db, user),
             'cats': ledger.categories(db, user),
+            'cat_usage': ledger.bill_usage(db, user),
             'error': error,
             'values': values or {},
             'prefill_date': request.query_params.get('date', ''),

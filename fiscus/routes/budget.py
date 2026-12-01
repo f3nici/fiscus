@@ -87,6 +87,7 @@ def budget_page(
             'start_day': budgeting.start_day(db, user),
             'spends': spends,
             'spend_cats': [r.category for r in rows if r.has_budget and not r.category.is_income],
+            'usage': ledger.spend_usage(db, user, today),
             'spend_accts': accts,
             'spend_from': ledger.spending_account(db, user, accts),
             'spent_from': budgeting.spent_from(db, user, start, end),

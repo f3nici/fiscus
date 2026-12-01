@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import help %}
+{% from "_macros.html" import help, category_options %}
 {% block title %}{{ 'Edit bill' if bill else 'New bill' }}{% endblock %}
 {% block content %}
   {% set v = values %}
@@ -25,7 +25,7 @@
       </div>
       <div class="field"><label class="label" for="category_id">Category</label>
         <select class="input" id="category_id" name="category_id"><option value="0">None</option>
-          {% for c in cats %}<option value="{{ c.id }}" {{ 'selected' if val('category_id', bill.category_id if bill else '') == c.id | string else '' }}>{{ c.name }}</option>{% endfor %}
+          {{ category_options(cats, cat_usage, val('category_id', bill.category_id if bill else '') | int) }}
         </select>
       </div>
     </div>

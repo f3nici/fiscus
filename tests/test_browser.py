@@ -1068,3 +1068,69 @@ def test_help_notes_on_a_phone(server: tuple[str, Any], browser: Any) -> None:
     assert spot['y'] + spot['height'] <= tabs['y']
     assert errors == [], errors
     context.close()
+
+
+def test_long_lists_search_on_a_phone(server: tuple[str, Any], browser: Any) -> None:
+    """A list of eight choices or more opens with a search box (D85): typing
+    narrows it, a tap chooses, and the form posts the choice as before. The
+    category used most is first."""
+    base, ctx = server
+    with ctx.sessions() as db:
+        alex = create_user(db, ctx.clock, 'alex', 'Alex', is_admin=True)
+        token = auth_service.start_session(
+            db, ctx.settings, ctx.clock, alex, 'test', '127.0.0.1', 'pytest'
+        )
+        db.commit()
+    context = browser.new_context(
+        viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True
+    )
+    context.add_cookies([{'name': ctx.settings.session_cookie, 'value': token, 'url': base}])
+    page = context.new_page()
+    errors: list[str] = []
+    page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    shots = os.environ.get('FISCUS_SHOTS')
+
+    page.goto(f'{base}/budget')
+    csrf = next(c['value'] for c in context.cookies() if c['name'] == ctx.settings.csrf_cookie)
+
+    def post(path: str, form: dict[str, str]) -> None:
+        resp = page.request.post(
+            f'{base}{path}', form=form, headers={'X-CSRF-Token': csrf}, max_redirects=0
+        )
+        assert resp.status == 303, (path, resp.status)
+
+    names = ['Groceries', 'Fuel', 'Dining out', 'Coffee', 'Gifts', 'Pets', 'Clothes', 'Fun', 'Kids']
+    for name in names:
+        post('/budget', {'new_category': name, 'amount': '100'})
+    page.goto(f'{base}/budget')
+    cats = {
+        o.inner_text(): o.get_attribute('value')
+        for o in page.locator('#spend_category option').all()
+    }
+    for _ in range(2):
+        post('/budget/spend', {'category_id': cats['Coffee'], 'amount': '5', 'account_id': '0'})
+
+    page.goto(f'{base}/budget')
+    page.click('.fab')
+    field = page.locator('#spend .picker-btn')
+    assert field.inner_text() == 'Coffee'  # used most, so first
+    field.click()
+    picker = page.locator('dialog.picker')
+    picker.wait_for(state='visible')
+    assert picker.locator('.picker-group').first.inner_text() == 'Most used'
+    page.fill('dialog.picker .picker-search', 'din')
+    shown = picker.locator('.picker-option:not(.hidden)')
+    assert shown.count() == 1 and shown.inner_text() == 'Dining out'
+    if shots:
+        page.wait_for_timeout(300)  # once it has slid in
+        page.screenshot(path=f'{shots}/picker.png')
+    shown.click()
+    picker.wait_for(state='hidden')
+    assert field.inner_text() == 'Dining out'
+    assert page.input_value('#spend_category') == cats['Dining out']
+    page.fill('#spend_amount', '12.50')
+    page.click('#spend button[type=submit]')
+    page.wait_for_selector('[data-flash]:has-text("$12.50 off Dining out")', state='attached')
+    assert errors == [], errors
+    context.close()
