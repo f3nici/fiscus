@@ -997,3 +997,68 @@ def test_hide_amounts_and_history_on_a_phone(server: tuple[str, Any], browser: A
     assert page.evaluate(fits)
     assert errors == [], errors
     context.close()
+
+
+def test_help_notes_on_a_phone(server: tuple[str, Any], browser: Any) -> None:
+    """What only explains a figure sits behind a question mark (D83): tapped,
+    its note opens over the page, within the screen; Escape or a tap outside
+    closes it. The page's main action floats over the tabs."""
+    base, ctx = server
+    with ctx.sessions() as db:
+        alex = create_user(db, ctx.clock, 'alex', 'Alex', is_admin=True)
+        token = auth_service.start_session(
+            db, ctx.settings, ctx.clock, alex, 'test', '127.0.0.1', 'pytest'
+        )
+        db.commit()
+    context = browser.new_context(
+        viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True
+    )
+    context.add_cookies([{'name': ctx.settings.session_cookie, 'value': token, 'url': base}])
+    page = context.new_page()
+    errors: list[str] = []
+    page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    shots = os.environ.get('FISCUS_SHOTS')
+
+    page.goto(f'{base}/budget')
+    csrf = next(c['value'] for c in context.cookies() if c['name'] == ctx.settings.csrf_cookie)
+    for form in ({'name': 'Everyday', 'type': 'transaction', 'opening_balance': '2500'},):
+        resp = page.request.post(
+            f'{base}/accounts', form=form, headers={'X-CSRF-Token': csrf}, max_redirects=0
+        )
+        assert resp.status == 303
+    resp = page.request.post(
+        f'{base}/budget',
+        form={'new_category': 'Groceries', 'amount': '600'},
+        headers={'X-CSRF-Token': csrf},
+        max_redirects=0,
+    )
+    assert resp.status == 303
+
+    page.goto(f'{base}/budget')
+    note = page.locator('#help-to-spend')
+    assert not note.is_visible()
+    page.tap('button[popovertarget="help-to-spend"]')
+    note.wait_for(state='visible')
+    box = note.bounding_box()
+    assert box is not None and box['x'] >= 0 and box['x'] + box['width'] <= 390
+    assert 'What is left in your budgets' in note.inner_text()
+    if shots:
+        page.wait_for_timeout(300)  # once it has faded in
+        page.screenshot(path=f'{shots}/help.png')
+    page.keyboard.press('Escape')
+    note.wait_for(state='hidden')
+    # Folded at the foot, a link to a form inside opens it.
+    assert not page.locator('#add-line').is_visible()
+    page.goto(f'{base}/budget#add-line')
+    page.wait_for_selector('#add-line', state='visible')
+
+    # The dashboard's main action floats above the tabs on a phone.
+    page.goto(f'{base}/')
+    fab = page.locator('a.fab')
+    tabs = page.locator('.bottom-nav').bounding_box()
+    spot = fab.bounding_box()
+    assert spot is not None and tabs is not None
+    assert spot['y'] + spot['height'] <= tabs['y']
+    assert errors == [], errors
+    context.close()

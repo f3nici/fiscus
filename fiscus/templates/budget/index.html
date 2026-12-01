@@ -16,7 +16,7 @@
   {# The month's one question first: how much is left, and how the spending is going. #}
   <section class="card month-card" id="month">
     <div class="stat">
-      <div class="label">Still to spend{% call help('to-spend', 'About still to spend') %}What is left in your budgets until {{ end | d('dm') }}{% if summary.saved_cents %}, {{ summary.saved_cents | money }} of it saved up for bills every few months{% endif %}. Of what is budgeted, {% if summary.bills_cents %}{{ summary.bills_cents | money }} of it bills, the rest estimates{% else %}your estimates of what you spend{% endif %}.{% endcall %}</div>
+      <div class="label">Still to spend{% call help('to-spend', 'About still to spend') %}What is left in your budgets until {{ end | d('dm') }}{% if summary.saved_cents %}, {{ summary.saved_cents | money }} of it saved up for bills every few months{% endif %}. {% if summary.bills_cents %}Of the {{ summary.budget_cents | money }} budgeted, {{ summary.bills_cents | money }} is bills and the rest estimates.{% else %}What is budgeted is your estimates of what you spend.{% endif %}{% endcall %}</div>
       <div class="value">{{ figure(summary.to_spend_cents) }}</div>
       {% if summary.budget_cents %}
         {% set over_all = summary.spent_cents > summary.budget_cents %}

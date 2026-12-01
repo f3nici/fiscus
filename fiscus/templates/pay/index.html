@@ -168,7 +168,10 @@
             <tr>
               <td class="cell-date nowrap">{{ p.date | d }}</td>
               <td class="cell-full">{{ p.source }}{% if p.date > today %} <span class="pill">Expected</span>{% endif %}
-                <div class="text-xs muted">{% if p.schedule_id and p.payday %}{{ names.get(p.schedule_id, 'Pay') }}, {{ p.payday | d('dm') }}{% if p.net_cents == 0 and p.gross_cents == 0 %} · no pay{% endif %}{% elif p.schedule_id %}{{ names.get(p.schedule_id, 'Pay') }}, irregular{% else %}One-off{% endif %}</div>
+                {# Only what the row does not already say: another payday, irregular pay, a one-off or no pay. #}
+                {% set named = names.get(p.schedule_id, 'Pay') %}
+                {% set no_pay = p.net_cents == 0 and p.gross_cents == 0 %}
+                {% if p.schedule_id and p.payday %}{% if named != p.source or p.payday != p.date or no_pay %}<div class="text-xs muted">{{ named }}, {{ p.payday | d('dm') }}{% if no_pay %} · no pay{% endif %}</div>{% endif %}{% elif p.schedule_id %}<div class="text-xs muted">{{ named }}, irregular</div>{% else %}<div class="text-xs muted">One-off</div>{% endif %}
               </td>
               <td class="num" data-label="Gross">{{ p.gross_cents | money }}</td><td class="num" data-label="Tax">{{ p.tax_withheld_cents | money }}</td><td class="num" data-label="Net">{{ p.net_cents | money }}</td>
               <td class="nowrap cell-full cell-actions">

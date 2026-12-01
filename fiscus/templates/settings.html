@@ -16,8 +16,7 @@
   <div class="settings">
     <section>
       <div class="about">
-        <h2>Passkeys</h2>
-        <p>How you sign in: one passkey for each phone or computer. There is no password.</p>
+        <h2>Passkeys{% call help('passkeys', 'About passkeys') %}How you sign in: one passkey for each phone or computer. There is no password.{% endcall %}</h2>
       </div>
     <div class="card" data-passkey-register data-start="/settings/passkeys/options" data-finish="/settings/passkeys/verify">
       <ul class="list">
@@ -57,8 +56,7 @@
 
     <section>
       <div class="about">
-        <h2>Signed in{% call help('sessions', 'About signing out') %}A recovery link signs out everywhere before it signs you in.{% endcall %}</h2>
-        <p>The devices signed in now. Revoking a passkey signs out every other device too.</p>
+        <h2>Signed in{% call help('sessions', 'About signing out') %}The devices signed in now. Revoking a passkey signs out every other device too. A recovery link signs out everywhere before it signs you in.{% endcall %}</h2>
       </div>
     <div class="card" id="sessions">
       <ul class="list">
@@ -82,8 +80,7 @@
 
     <section>
       <div class="about">
-        <h2>Forecast and warnings</h2>
-        <p>When an account counts as low, how far the forecast looks ahead, and which account day-to-day spending comes from.</p>
+        <h2>Forecast and warnings{% call help('forecast-settings', 'About forecast settings') %}When an account counts as low, how far the forecast looks ahead, and which account day-to-day spending comes from.{% endcall %}</h2>
         <p class="now">Warns below {{ prefs.low_balance_cents | money }} · {{ prefs.forecast_months }} months ahead</p>
       </div>
     <div class="card">
@@ -103,8 +100,7 @@
 
     <section>
       <div class="about">
-        <h2>Reminders (ntfy)</h2>
-        <p>Optional pushes through ntfy: the public ntfy.sh or a server of your own. Off until you turn them on. Each one names a bill, a date and an amount, never an account.</p>
+        <h2>Reminders (ntfy){% call help('ntfy', 'About reminders') %}Optional pushes through ntfy: the public ntfy.sh or a server of your own. Off until you turn them on. Each one names a bill, a date and an amount, never an account.{% endcall %}</h2>
         <p class="now">{{ ('On, sent at ' ~ ('%02d:00' | format(prefs.ntfy_hour))) if prefs.ntfy_enabled else 'Off' }}</p>
       </div>
     <div class="card">
@@ -144,8 +140,7 @@
 
     <section>
       <div class="about">
-        <h2>Bottom tabs</h2>
-        <p>The bar along the bottom on a phone, and in the app once installed. Keep two to five screens there, in this order; every screen is in the menu too.</p>
+        <h2>Bottom tabs{% call help('tabs', 'About bottom tabs') %}The bar along the bottom on a phone, and in the app once installed. Keep two to five screens there, in this order; every screen is in the menu too.{% endcall %}</h2>
       </div>
     <div class="card" id="tabs">
       {% if tabs_error %}<div class="alert alert-error">{{ tabs_error }}</div>{% endif %}
@@ -180,8 +175,7 @@
     {% if user.is_admin %}
     <section>
       <div class="about">
-        <h2>Backups{% call help('restore', 'About restoring a backup') %}Restore with the container stopped: <code>docker compose run --rm fiscus python -m fiscus.cli restore /data/backups/&lt;file&gt;</code>{% endcall %}</h2>
-        <p>A copy of the whole database is written to <code>/data/backups</code> every night and kept for {{ retention }} days. Download one to keep somewhere else, and store it carefully: it holds all your finances.</p>
+        <h2>Backups{% call help('restore', 'About backups') %}A copy of the whole database is written to <code>/data/backups</code> every night and kept for {{ retention }} days. Download one to keep somewhere else, and store it carefully: it holds all your finances.<span class="p">Restore with the container stopped: <code>docker compose run --rm fiscus python -m fiscus.cli restore /data/backups/&lt;file&gt;</code></span>{% endcall %}</h2>
       </div>
       <div class="card" id="backups">
         <div class="row">

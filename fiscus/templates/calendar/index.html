@@ -27,7 +27,7 @@
                 <span class="grow text-sm"><span class="title"><span class="legend-dot dot-{{ e.kind }}"></span>{{ e.title }}</span><span class="text-xs muted">{{ e.date | d('dm') }}</span></span>
               {% endif %}
               <span class="num text-sm {{ 'pos' if e.amount_cents > 0 else '' }}">{{ e.amount_cents | money }}</span>
-              {% if e.bill_id %}{{ status_pill(e.status) }}{% endif %}
+              {% if e.bill_id and e.status not in ('upcoming', 'scheduled') %}{{ status_pill(e.status) }}{% endif %}
             </li>
           {% endfor %}
         {% endfor %}

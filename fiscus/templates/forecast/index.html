@@ -42,14 +42,14 @@
   <div class="card mt" id="month-end">
     <h2>Month-end balances</h2>
     <div class="table-wrap">
-      <table class="stack-table cols-3">
+      <table class="stack-table cols-3 month-end-table">
         <thead><tr><th>Month end</th>{% for aid, name in names.items() %}<th class="num">{{ name }}</th>{% endfor %}<th class="num">All</th>{% if free_on %}<th class="num">Free to spend</th>{% endif %}{% if sc_result %}<th class="num">{{ sc_name }}</th>{% endif %}</tr></thead>
         <tbody>
           {% for m in month_end %}
             <tr>
               <td>{{ m.date | d }}</td>
               {% for aid in names %}<td class="num" data-label="{{ names[aid] }}">{{ money_cell(m.accounts.get(aid | string, 0)) }}</td>{% endfor %}
-              <td class="num" data-label="All"><strong>{{ money_cell(m.combined) }}</strong></td>
+              <td class="num cell-all" data-label="All"><strong>{{ money_cell(m.combined) }}</strong></td>
               {% if free_on %}<td class="num" data-label="Free to spend">{{ money_cell(free_on[m.date]) }}</td>{% endif %}
               {% if sc_result %}<td class="num" data-label="{{ sc_name }}">{{ money_cell(sc_month_end.get(m.date, 0)) }}</td>{% endif %}
             </tr>

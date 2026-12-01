@@ -39,8 +39,9 @@ year ahead, overdue ones first, and what they hold is typed in or lined up
 with them (D36, D40, D43, D44), a monthly line holding a yearly bill among
 them (D63); budget lines in groups and in an order set by
 hand (D35); bottom tabs the person chooses, every screen in a menu that
-slides in, and pages sliding between screens (D67); an ink ledger on a blue-grey ground,
-light or dark as the device is set (D68). Since D25 the budget is kept by hand (spending taken off,
+slides in, and pages sliding between screens (D67); Material, kept quiet: tonal
+surfaces, pill buttons, and what only explains behind a question mark (`help`),
+light or dark as the device is set (D68, D83). Since D25 the budget is kept by hand (spending taken off,
 balances typed in); the transactions, statement import, rules and matching
 screens went in D37 and Square sync in D55. Bills and loan repayments
 marked paid, payslips, budget spends and money taken out of goals still
@@ -209,6 +210,12 @@ FISCUS_DATA_DIR=./data FISCUS_BASE_URL=http://localhost:8000 python -m fiscus
 - **iOS installed PWAs need a user gesture for WebAuthn.** Every
   `navigator.credentials` call starts from a click, except the conditional
   (autofill) request on the login page, which iOS allows.
+- **Text that only explains goes behind a question mark** (D83): `help(id)`
+  in `_macros.html`, a `popover` with a unique id, never inside a `<label>`
+  (wrap the label and it in `<span class="label">`). Figures, status and
+  actions stay on the screen. Forms used once in a while fold away in
+  `<details class="fold">`; `app.js` opens a fold when the URL's anchor is
+  inside it.
 - **Pages slide only on a boosted GET to another screen** (`app.js`, D67):
   it sets `transition:true` on that one swap. Saves, sheets and fragments
   never slide. `.topbar`, `.bottom-nav` and `.sidebar` have a

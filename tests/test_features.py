@@ -924,7 +924,7 @@ def test_a_bill_makes_its_category_a_budget_line(env: Env) -> None:
         rows = budgeting.rows(db, user, start, end)
         s = budgeting.summary(rows, 0)
     assert (s.budget_cents, s.bills_cents, s.spent_cents) == (200_00, 200_00, 200_00)
-    assert '$200.00 of it bills, the rest estimates' in a.get('/budget').text
+    assert '$200.00 is bills and the rest estimates' in a.get('/budget').text
 
 
 def _saved(env: Env, user: User, month: date) -> dict[str, tuple[int | None, str]]:
