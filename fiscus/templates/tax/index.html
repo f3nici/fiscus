@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import estimate, icon, help, titled %}
+{% from "_macros.html" import estimate, icon, help, titled, sheet %}
 {% block title %}Tax{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -47,7 +47,8 @@
       {% endfor %}
     </ul>
     {% set e = editing %}
-    <h3 class="mt">{{ 'Change the payment for ' ~ quarter_label(e.quarter) if e else 'Add a BAS payment' }}{% call help('bas-from', 'About where it is paid from') %}Out of your tax goal, it is taken out of the goal and comes off its account, so what you have set aside and what you owe both drop. From an account, it comes off that account until you next type its balance in.{% endcall %}</h3>
+    <div class="card-foot row"><button class="btn btn-sm" type="button" data-open="bas-sheet">{{ icon('plus') }} Add a BAS payment</button></div>
+    {% call sheet('bas-sheet', 'Change the payment for ' ~ quarter_label(e.quarter) if e else 'Add a BAS payment', show=e) %}
     <form method="post" action="{{ '/tax/payments/' ~ e.id if e else '/tax/payments' }}" id="bas-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="form-grid">
@@ -64,19 +65,28 @@
           </select>
         </div>
       </div>
-      <div class="row">
+      <p class="muted text-xs">Out of your tax goal, it is taken out of the goal and comes off its account, so what you have set aside and what you owe both drop. From an account, it comes off that account until you next type its balance in.</p>
+      <div class="sheet-actions">
         <button class="btn btn-primary" type="submit">{{ 'Save' if e else 'Add payment' }}</button>
         {% if e %}<a class="btn" href="/tax#bas">Cancel</a>{% endif %}
       </div>
     </form>
+    {% endcall %}
   </div>
 
-  <form class="card mt row" method="post" action="/tax/deductions">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <span class="label grow"><label for="deductions">Total deductions for {{ v.year.label }}</label>{% call help('deductions', 'About deductions') %}Everything you expect to claim this financial year. It comes off the year's taxable income; update it as you go.{% endcall %}</span>
-    <input class="input" id="deductions" name="amount" inputmode="decimal" value="{{ v.projected.deductions_cents | money_plain if v.projected.deductions_cents else '' }}" placeholder="0.00">
-    <button class="btn" type="submit">Save</button>
-  </form>
+  <div class="card mt row deductions">
+    <span class="grow">Deductions for {{ v.year.label }}</span>
+    <strong class="num">{{ v.projected.deductions_cents | money }}</strong>
+    <button class="btn btn-sm" type="button" data-open="deductions-sheet">Change</button>
+  </div>
+  {% call sheet('deductions-sheet', 'Deductions for ' ~ v.year.label) %}
+    <form id="deductions-form" method="post" action="/tax/deductions">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <p class="muted text-sm">Everything you expect to claim this financial year. It comes off the year's taxable income; update it as you go.</p>
+      <div class="field"><label class="label" for="deductions">Total deductions for {{ v.year.label }}</label><input class="input" id="deductions" name="amount" inputmode="decimal" value="{{ v.projected.deductions_cents | money_plain if v.projected.deductions_cents else '' }}" placeholder="0.00"></div>
+      <div class="sheet-actions"><button class="btn btn-primary" type="submit">Save</button></div>
+    </form>
+  {% endcall %}
 
   {% macro col(p) %}
     <ul class="list">

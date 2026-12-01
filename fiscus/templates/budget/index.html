@@ -292,7 +292,7 @@
                       </select>
                     {% endif %}
                     {% if r.bills_cents and not r.category.is_income %}<p class="text-xs muted mt-sm">Its bills, {{ r.bills_cents | money }} a month, are in its budget already. Put here what else you expect to spend on it, if anything, for each How often.</p>{% endif %}
-                    <button class="btn btn-sm btn-primary mt-sm" type="submit">Save</button>
+                    <div class="sheet-actions"><button class="btn btn-primary" type="submit">Save</button></div>
                   </form>
                   {% if r.has_budget and not r.bills_cents %}
                     <form method="post" action="/budget/{{ r.category.id }}/remove" class="mt-sm" data-confirm="Remove {{ r.category.name }} from the budget?">

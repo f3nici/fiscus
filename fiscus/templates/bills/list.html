@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import money_cell, status_pill %}
+{% from "_macros.html" import money_cell, status_pill, icon %}
 {% block title %}Bills{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -9,7 +9,7 @@
     </div>
     <div class="row">
       <a class="btn" href="/bills/import">Import</a>
-      <a class="btn btn-primary" href="/bills/new">Add bill</a>
+      <a class="btn btn-primary fab" href="/bills/new">{{ icon('plus') }} Add bill</a>
     </div>
   </div>
   {% with back="/bills" %}{% include "bills/_overdue.html" %}{% endwith %}

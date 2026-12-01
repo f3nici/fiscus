@@ -34,12 +34,6 @@ pytestmark = pytest.mark.browser
 playwright_api = pytest.importorskip('playwright.sync_api')
 
 
-def unfold(page: Any, fold: str) -> None:
-    """Open a section folded at the foot of a screen (D83), as a tap on its
-    heading does, whether or not it is open already."""
-    page.evaluate(f"document.getElementById('{fold}').open = true")
-
-
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(('127.0.0.1', 0))
@@ -149,6 +143,8 @@ def test_passkey_signup_browse_and_offline(server: tuple[str, Any], browser: Any
         page.goto(f'{base}{path}')
         page.wait_for_load_state('networkidle')
     page.goto(f'{base}/pay')
+    # Forms open in sheets from their buttons (D84).
+    page.click('button[data-open="schedule-sheet"]')
     page.check('input[name=varies]')
     page.fill('#ps-net', '450')
     page.click('form[action="/pay/schedules"] button[type=submit]')
@@ -160,6 +156,7 @@ def test_passkey_signup_browse_and_offline(server: tuple[str, Any], browser: Any
         '#slip-file',
         files=[{'name': 'slip.pdf', 'mimeType': 'application/pdf', 'buffer': payslip_pdf()}],
     )
+    page.click('.fab')
     page.click('#slip-read button[type=submit]')
     page.wait_for_selector('#slip-read-note')
     assert page.input_value('#slip-gross') == '803.85'
@@ -180,6 +177,7 @@ def test_passkey_signup_browse_and_offline(server: tuple[str, Any], browser: Any
             for day in ('10', '17')
         ],
     )
+    page.click('.fab')
     page.click('#slip-read button[type=submit]')
     page.wait_for_selector('#bulk-form')
     page.uncheck('#bulk-form input[name=include] >> nth=1')
@@ -191,11 +189,11 @@ def test_passkey_signup_browse_and_offline(server: tuple[str, Any], browser: Any
 
     # The weekly routine: a budget line, money taken off it, balances typed in.
     page.goto(f'{base}/budget')
-    unfold(page, 'add-line-fold')
+    page.click('button[data-open="add-line-sheet"]')
     page.fill('#new_category', 'Fuel')
     page.fill('#add_amount', '200')
     page.click('form:has(#add_amount) button[type=submit]')
-    page.wait_for_selector('#spend_amount')
+    page.click('.fab')
     page.fill('#spend_amount', '65.50')
     page.fill('#spend_note', 'Ampol')
     assert page.input_value('#spend_account') != '0'
@@ -210,14 +208,15 @@ def test_passkey_signup_browse_and_offline(server: tuple[str, Any], browser: Any
     assert '· Everyday' in (page.text_content('[id^="spent-"]') or '')
     assert 'Taken off this budget month' not in page.content()
     # Something paid once a year is saved up a month at a time.
-    unfold(page, 'add-line-fold')
+    page.click('button[data-open="add-line-sheet"]')
     page.fill('#new_category', 'Car rego')
     page.fill('#add_amount', '900')
     page.select_option('#add_cycle', '12')
     page.click('form:has(#add_amount) button[type=submit]')
     page.wait_for_selector('text=Saving up $900.00 every year')
     # Importing: the amount is per How often, and changing it keeps the yearly cost.
-    unfold(page, 'import-fold')
+    page.click('#budget-more summary')
+    page.click('button[data-open="import-sheet"]')
     page.set_input_files(
         'input[name=file]',
         files=[{'name': 'b.csv', 'mimeType': 'text/csv', 'buffer': template_csv().encode()}],
@@ -254,21 +253,25 @@ def test_passkey_signup_browse_and_offline(server: tuple[str, Any], browser: Any
     table = page.inner_text('main table')
     assert 'Saving up $1,109.00 every year' in table and '$900.00' not in table
     page.goto(f'{base}/accounts')
+    page.click('button[data-open="balances-sheet"]')
     page.fill('input[name^=balance_]', '2400')
     page.click('form[action="/accounts/balances"] button[type=submit]')
     page.wait_for_selector('tfoot th:has-text("$2,400.00")')
 
     # A goal inside the account, put into from the goal.
     page.goto(f'{base}/goals')
+    page.click('button[data-open="goal-sheet"]')
     page.fill('#goal_name', 'Japan trip')
     page.select_option('#goal_account', label='Everyday')
     page.fill('#goal_target', '1200')
     page.fill('#goal_date', '2027-09-30')
     page.click('#new-goal button[type=submit]')
     page.wait_for_url(f'{base}/goals/*')
+    page.click('button[data-open="move-sheet"]')
     page.fill('#move_amount', '100')
     page.click('form[action$="/move"] button[type=submit]')
     page.wait_for_selector('[data-flash], .toast', state='attached')
+    page.click('button[data-open="goal-edit-sheet"]')
     page.check('form[action^="/goals/"]:has(#holds) input[name=is_tax]')
     page.click('form[action^="/goals/"]:has(#holds) button[type=submit]')
     page.wait_for_selector('h1 .pill:has-text("Tax")')
@@ -276,6 +279,7 @@ def test_passkey_signup_browse_and_offline(server: tuple[str, Any], browser: Any
     assert 'in your Japan trip goal' in page.inner_text('main')
     # Saved from a budget line: Put aside spends it and fills the goal at once.
     page.go_back()
+    page.click('button[data-open="goal-edit-sheet"]')
     page.check('form:has(#holds) label.check:has-text("Car rego") input')
     page.click('form[action^="/goals/"]:has(#holds) button[type=submit]')
     page.wait_for_selector('h1 .pill:has-text("Tax")')
@@ -285,24 +289,24 @@ def test_passkey_signup_browse_and_offline(server: tuple[str, Any], browser: Any
     # Listed in the line's Edit panel, which is closed.
     page.wait_for_selector('main [id^="spent-"] li:has-text("Into Japan trip")', state='attached')
     # A group with a line in it, then the line moved up within the budget.
-    unfold(page, 'setup-fold')
+    page.click('button[data-open="add-group-sheet"]')
     page.fill('#group_name', 'Bills')
     page.click('form[action="/budget/groups"] button[type=submit]')
     page.wait_for_selector('tr.group-head:has-text("Bills")')
     row = page.locator('tr:has(.put-aside)')
-    row.locator('summary:has-text("Edit")').click()
+    row.locator('button:has-text("Edit")').click()
     row.locator('select[name=group_id]').select_option(label='Bills')
     row.locator('form[action="/budget"] button[type=submit]').click()
     page.wait_for_selector('tr.group-head:has-text("Bills") + tr:has-text("Car rego")')
-    unfold(page, 'setup-fold')
+    page.click('button[data-open="add-group-sheet"]')
     page.fill('#group_name', 'Fun')
     page.click('form[action="/budget/groups"] button[type=submit]')
     page.wait_for_selector(
         'tbody:has(tr.group-head:has-text("Bills")) ~ tbody:has(tr.group-head:has-text("Fun"))'
     )
     # On a phone the arrows are in a group's or line's panel (D83).
-    page.locator('tr.group-head:has-text("Fun") summary:has-text("Group")').click()
-    page.click('button[aria-label="Move Fun up"]')
+    page.locator('tr.group-head:has-text("Fun") button[data-open^="group-sheet-"]').click()
+    page.locator('tr.group-head:has-text("Fun") button:has-text("Up the list")').click()
     page.wait_for_selector(
         'tbody:has(tr.group-head:has-text("Fun")) ~ tbody:has(tr.group-head:has-text("Bills"))'
     )
@@ -312,7 +316,7 @@ def test_passkey_signup_browse_and_offline(server: tuple[str, Any], browser: Any
     assert page.locator('tr:has(.put-aside)').count() == 0
     page.click('button[aria-label="Show the lines in Bills"]')
     page.wait_for_selector('tr.group-head:has-text("Bills") + tr:has-text("Car rego")')
-    unfold(page, 'add-line-fold')
+    page.click('button[data-open="add-line-sheet"]')
     page.fill('#new_category', 'Insurance')
     page.fill('#add_amount', '40')
     page.select_option('#add_group', label='Bills')
@@ -344,7 +348,7 @@ def test_passkey_signup_browse_and_offline(server: tuple[str, Any], browser: Any
             last = now
         raise AssertionError('still moving')
 
-    row.locator('summary:has-text("Edit")').click()
+    row.locator('button:has-text("Edit")').click()
     page.evaluate(f"document.getElementById('{rid}').scrollIntoView({{block: 'center'}})")
     before = page.evaluate(top_js)
     row.locator('input[name=name]').fill('Car registration')
@@ -359,11 +363,11 @@ def test_passkey_signup_browse_and_offline(server: tuple[str, Any], browser: Any
     # Moving a line keeps it where it was too.
     # Up, so there is page above to scroll into; at the foot of the page a
     # line moved down can only go down.
-    row.locator('summary:has-text("Edit")').click()
-    page.click('button[aria-label="Move Car registration down"]')
+    row.locator('button:has-text("Edit")').click()
+    row.locator('button:has-text("Down the list")').click()
     page.wait_for_selector('tr:has-text("Insurance") + tr:has-text("Car registration")')
-    row.locator('summary:has-text("Edit")').click()
-    up = page.locator('button[aria-label="Move Car registration up"]')
+    row.locator('button:has-text("Edit")').click()
+    up = row.locator('button:has-text("Up the list")')
     up.scroll_into_view_if_needed()
     before = settled(top_js)
     up.click()
@@ -372,7 +376,7 @@ def test_passkey_signup_browse_and_offline(server: tuple[str, Any], browser: Any
     # An entry taken off the wrong line opens in its line's panel to be moved
     # (D72). Fuel's budget went with the import; its entry keeps it listed.
     fuel = page.locator('tr:has(input[name=name][value="Fuel"])')
-    fuel.locator('summary:has-text("Set")').click()
+    fuel.locator('button:has-text("Set")').click()
     fuel.locator('.spent-list summary:has-text("Ampol")').click()
     fuel.locator('select[id^="spend-cat-"]').select_option(label='Groceries')
     fuel.locator('form[action^="/budget/spend/"]:not([action$="/delete"]) button').click()
@@ -771,6 +775,7 @@ def test_irregular_pay_on_a_phone(server: tuple[str, Any], browser: Any) -> None
     assert resp.status == 303
 
     page.goto(f'{base}/pay')
+    page.click('button[data-open="schedule-sheet"]')
     page.fill('#ps-name', 'Fenici Design')
     page.select_option('#ps-freq', 'irregular')
     page.fill('#ps-anchor', '2026-07-01')
@@ -788,7 +793,7 @@ def test_irregular_pay_on_a_phone(server: tuple[str, Any], browser: Any) -> None
     )
 
     page.click('a:has-text("Add a payment")')
-    page.wait_for_selector('#slip-heading:has-text("Payslip for Fenici Design")')
+    page.wait_for_selector('#slip-sheet-title:has-text("Payslip for Fenici Design")')
     assert page.input_value('#slip-source') == 'Fenici Design'
     page.fill('#slip-net', '1500')
     page.click('#slip-form button[type=submit]')
@@ -880,6 +885,7 @@ def test_bas_payment_on_a_phone(server: tuple[str, Any], browser: Any) -> None:
     )
 
     page.goto(f'{base}/tax')
+    page.click('button[data-open="bas-sheet"]')
     page.fill('#bas-amount', '850')
     page.click('#bas-form button[type=submit]')
     page.wait_for_selector('[data-flash]:has-text("$850.00 paid with your BAS")', state='attached')
@@ -1048,14 +1054,14 @@ def test_help_notes_on_a_phone(server: tuple[str, Any], browser: Any) -> None:
         page.screenshot(path=f'{shots}/help.png')
     page.keyboard.press('Escape')
     note.wait_for(state='hidden')
-    # Folded at the foot, a link to a form inside opens it.
+    # A link to a form in a sheet opens the sheet (D84).
     assert not page.locator('#add-line').is_visible()
     page.goto(f'{base}/budget#add-line')
     page.wait_for_selector('#add-line', state='visible')
 
     # The dashboard's main action floats above the tabs on a phone.
     page.goto(f'{base}/')
-    fab = page.locator('a.fab')
+    fab = page.locator('.fab')
     tabs = page.locator('.bottom-nav').bounding_box()
     spot = fab.bounding_box()
     assert spot is not None and tabs is not None

@@ -158,19 +158,19 @@
     <div class="card-head"><h2>Payslips</h2></div>
     <p class="muted text-sm">This financial year: gross {{ ytd.gross | money }}, tax withheld {{ ytd.tax | money }}, net {{ ytd.net | money }}.</p>
     <div class="table-wrap" id="payslips">
-      <table class="stack-table cols-3">
+      <table class="stack-table cols-3 payslips-table">
         <thead><tr><th>Date</th><th>From</th><th class="num">Gross</th><th class="num">Tax</th><th class="num">Net</th><th></th></tr></thead>
         <tbody>
           {% for p in slips %}
             <tr>
               <td class="cell-date nowrap">{{ p.date | d }}</td>
-              <td class="cell-full">{{ p.source }}{% if p.date > today %} <span class="pill">Expected</span>{% endif %}
+              <td class="cell-full cell-from">{{ p.source }}{% if p.date > today %} <span class="pill">Expected</span>{% endif %}
                 {# Only what the row does not already say: another payday, irregular pay, a one-off or no pay. #}
                 {% set named = names.get(p.schedule_id, 'Pay') %}
                 {% set no_pay = p.net_cents == 0 and p.gross_cents == 0 %}
                 {% if p.schedule_id and p.payday %}{% if named != p.source or p.payday != p.date or no_pay %}<div class="text-xs muted">{{ named }}, {{ p.payday | d('dm') }}{% if no_pay %} · no pay{% endif %}</div>{% endif %}{% elif p.schedule_id %}<div class="text-xs muted">{{ named }}, irregular</div>{% else %}<div class="text-xs muted">One-off</div>{% endif %}
               </td>
-              <td class="num" data-label="Gross">{{ p.gross_cents | money }}</td><td class="num" data-label="Tax">{{ p.tax_withheld_cents | money }}</td><td class="num" data-label="Net">{{ p.net_cents | money }}</td>
+              <td class="num cell-gross" data-label="Gross">{{ p.gross_cents | money }}</td><td class="num cell-tax" data-label="Tax">{{ p.tax_withheld_cents | money }}</td><td class="num cell-net" data-label="Net">{{ p.net_cents | money }}</td>
               <td class="nowrap cell-full cell-actions">
                 <a class="btn btn-sm" href="/pay?slip={{ p.id }}{{ '&page=' ~ page if page > 1 else '' }}#slip-form">Edit</a>
                 <form class="inline" method="post" action="/payslips/{{ p.id }}/delete" data-confirm="Delete this payslip?">

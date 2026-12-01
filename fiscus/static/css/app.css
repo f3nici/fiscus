@@ -306,12 +306,6 @@ a.goal-card:hover { background: var(--hover); }
 .card .row.between h2.mb-0 + a.text-sm { margin-left: auto; }
 .card > .row.between:first-child { margin-bottom: 12px; align-items: center; }
 .card-note { margin: 12px 0 0; color: var(--muted); font-size: 14px; }
-/* A section folded away: its heading is the button that opens it. */
-details.fold > summary { display: flex; width: 100%; min-height: 32px; margin: 0; padding: 0; color: var(--text); font-size: var(--fs-section); font-weight: 600; border-radius: 0; }
-details.fold > summary:hover { background: none; text-decoration: none; }
-details.fold > summary::after { margin-left: auto; }
-details.fold[open] > summary { margin-bottom: 16px; }
-details.fold + details.fold { margin-top: var(--gap); }
 
 /*
  * Headline figures: one panel split by 1px lines into equal cells, label over
@@ -501,6 +495,15 @@ html:has(dialog.sheet[open]) { overflow: hidden; }
 /* A sheet can sit in a table cell or a heading; it takes none of their type. */
 dialog.sheet { text-align: left; white-space: normal; font-size: var(--fs-body); font-weight: 400; line-height: 1.5; letter-spacing: 0; }
 .sheet-moves { display: none; }
+.sheet-moves form { display: inline-flex; }
+dialog.sheet .sheet-moves form + form { margin-top: 0; }
+dialog.sheet .sheet-moves { margin: 0 0 16px; }
+/* On a phone a screen's ⋮ sits at the top right, beside its title. */
+@media (max-width: 899px) {
+  .page-head { position: relative; }
+  .page-head .head-actions > .menu-pick { position: absolute; top: -4px; right: -8px; }
+  .page-head:has(.head-actions > .menu-pick) > h1, .page-head:has(.head-actions > .menu-pick) > div:first-child { padding-right: 44px; }
+}
 dialog.sheet .sheet-head { position: sticky; top: -24px; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -24px -24px 16px; padding: 16px 12px 8px 24px; background: var(--surface); }
 dialog.sheet .sheet-head h2 { margin: 0; font-size: 20px; }
 dialog.sheet .sheet-head .icon-btn { margin: 0; }
@@ -763,6 +766,15 @@ dialog.sheet .spend-grid .btn { width: 100%; }
   .stack-table.bills-table td.cell-due { grid-column: 2; grid-row: 2; text-align: right; color: var(--muted); font-size: var(--fs-small); }
   .stack-table.bills-table td.cell-status { grid-column: 1; grid-row: 3; }
   /* Month-end balances: the month and the total on one line, each account under. */
+  /* Payslips: the date and the net, who paid it and its buttons, then gross and tax. */
+  .stack-table.payslips-table tr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 4px 12px; }
+  .stack-table.payslips-table td.cell-date { grid-column: 1 / 3; grid-row: 1; font-weight: 500; }
+  .stack-table.payslips-table td.cell-net { grid-column: 3; grid-row: 1; text-align: right; font-weight: 500; }
+  .stack-table.payslips-table td.cell-net::before { display: none; }
+  .stack-table.payslips-table td.cell-from { grid-column: 1 / 3; grid-row: 2; color: var(--muted); font-size: 14px; }
+  .stack-table.payslips-table td.cell-actions { grid-column: 3; grid-row: 2 / 4; align-self: start; justify-content: flex-end; flex-wrap: nowrap; gap: 0; }
+  .stack-table.payslips-table td.cell-gross, .stack-table.payslips-table td.cell-tax { grid-row: 3; font-size: var(--fs-small); color: var(--muted); }
+  .stack-table.payslips-table td.cell-gross::before, .stack-table.payslips-table td.cell-tax::before { display: inline; margin-right: 4px; }
   .stack-table.month-end-table tr { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; }
   .stack-table.month-end-table tr > :first-child { grid-column: 1 / 3; font-weight: 500; }
   .stack-table.month-end-table td.cell-all { grid-column: 3; grid-row: 1; text-align: right; }

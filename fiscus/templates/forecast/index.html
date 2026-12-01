@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, money_cell, estimate, help, titled %}
+{% from "_macros.html" import icon, money_cell, estimate, help, titled, sheet %}
 {% block title %}Forecast{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -87,9 +87,9 @@
         {% endfor %}
       </ul>
       {% if accounts | length > 1 %}
-        <details class="mt">
-          <summary>Add a planned transfer</summary>
-          <form class="mt" method="post" action="/transfers">
+        <div class="card-foot row"><button class="btn btn-sm" type="button" data-open="transfer-sheet">{{ icon('plus') }} Add a planned transfer</button></div>
+        {% call sheet('transfer-sheet', 'Add a planned transfer') %}
+          <form id="transfer" method="post" action="/transfers">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <div class="form-grid">
               <div class="field"><label class="label" for="t-name">Name</label><input class="input" id="t-name" name="name" required value="Tax set-aside"></div>
@@ -101,9 +101,9 @@
               <div class="field"><label class="label" for="t-end">Ends (optional)</label><input class="input" type="date" id="t-end" name="end_date"></div>
               <div class="field"><label class="check"><input type="checkbox" name="is_tax_set_aside" value="true" checked> This is tax set-aside</label></div>
             </div>
-            <button class="btn btn-primary" type="submit">Save</button>
+            <div class="sheet-actions"><button class="btn btn-primary" type="submit">Save</button></div>
           </form>
-        </details>
+        {% endcall %}
       {% endif %}
     </div>
   </div>

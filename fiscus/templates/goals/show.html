@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, estimate, help, titled %}
+{% from "_macros.html" import icon, estimate, help, titled, sheet %}
 {% block title %}{{ goal.name }}{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -7,9 +7,11 @@
       <h1>{{ goal.name }}{% if goal.is_tax %} <span class="pill">Tax</span>{% endif %}</h1>
       <span class="muted text-sm">{% if account %}Held in <a href="/accounts/{{ account.id }}">{{ account.name }}</a>{% else %}Not in a particular account{% endif %}{% if goal_lines %} · saved from the {% for c in goal_lines %}{% if not loop.first %}{{ ' and ' if loop.last else ', ' }}{% endif %}<a href="/budget#line-{{ c.id }}">{{ c.name }}</a>{% endfor %} budget line{{ 's' if goal_lines | length > 1 else '' }}{% endif %}</span>
     </div>
-    <div class="row">
+    <div class="row head-actions">
       {% include "goals/_status.html" %}
       <a class="btn btn-sm" href="/goals">All goals</a>
+      <button class="btn btn-sm" type="button" data-open="goal-edit-sheet">Edit</button>
+      {% if not goal.archived %}<button class="btn btn-primary fab" type="button" data-open="move-sheet">{{ icon('plus') }} Put in or take out</button>{% endif %}
     </div>
   </div>
 
@@ -53,9 +55,10 @@
   {% endif %}
 
   {% if not goal.archived %}
-    <form class="card mt" method="post" action="/goals/{{ goal.id }}/move">
+    {% call sheet('move-sheet', 'Put money in or take it out') %}
+    <form id="move" method="post" action="/goals/{{ goal.id }}/move">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <h2>{% call titled('Put money in or take it out', 'move', 'About putting in and taking out') %}Putting money in marks it as set aside inside {{ account.name if account else 'your accounts' }}; it does not move between accounts. Taking it out is spending it (flights, say): it comes off {{ account.name if account else 'your spending account' }} too, until you next type that balance in. To free money without spending it, change Holds now below.{% endcall %}</h2>
+      <p class="muted text-xs">Putting money in marks it as set aside inside {{ account.name if account else 'your accounts' }}; it does not move between accounts. Taking it out is spending it (flights, say): it comes off {{ account.name if account else 'your spending account' }} too, until you next type that balance in. To free money without spending it, change Holds now below.</p>
       <div class="form-grid">
         <div class="field">
           <label class="label" for="move_direction">Direction</label>
@@ -89,13 +92,14 @@
           </select>
         </div>
       {% endif %}
-      <button class="btn btn-primary" type="submit">Save</button>
+      <div class="sheet-actions"><button class="btn btn-primary" type="submit">Save</button></div>
     </form>
+    {% endcall %}
   {% endif %}
 
-  <form class="card mt" method="post" action="/goals/{{ goal.id }}">
+  {% call sheet('goal-edit-sheet', 'Edit ' ~ goal.name) %}
+  <form id="goal-edit" method="post" action="/goals/{{ goal.id }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <h2>Edit</h2>
     <div class="form-grid">
       <div class="field">
         <label class="label" for="name">Name</label>
@@ -136,8 +140,19 @@
         <label class="check"><input type="checkbox" name="is_tax" value="true" {{ 'checked' if goal.is_tax else '' }}> <span>This is my tax money (counted on the <a href="/tax">Tax</a> page)</span></label>
       </div>
     </div>
-    <button class="btn btn-primary" type="submit">Save</button>
+    <div class="sheet-actions"><button class="btn btn-primary" type="submit">Save</button></div>
   </form>
+  <div class="row mt">
+    <form method="post" action="/goals/{{ goal.id }}/done">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn" type="submit">{{ 'Reopen' if goal.archived else 'Mark done' }}</button>
+    </form>
+    <form method="post" action="/goals/{{ goal.id }}/delete" data-confirm="Delete {{ goal.name }} and its history? This cannot be undone.">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn btn-danger" type="submit">Delete goal</button>
+    </form>
+  </div>
+  {% endcall %}
 
   <div class="card mt">
     <h2>History</h2>
@@ -160,14 +175,4 @@
     </ul>
   </div>
 
-  <div class="row mt">
-    <form method="post" action="/goals/{{ goal.id }}/done">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <button class="btn" type="submit">{{ 'Reopen' if goal.archived else 'Mark done' }}</button>
-    </form>
-    <form method="post" action="/goals/{{ goal.id }}/delete" data-confirm="Delete {{ goal.name }} and its history? This cannot be undone.">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <button class="btn btn-danger" type="submit">Delete goal</button>
-    </form>
-  </div>
 {% endblock %}
