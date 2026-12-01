@@ -289,6 +289,11 @@ def make_templates() -> Jinja2Templates:
     return t
 
 
+# Hide amounts (D80): kept for the device, not the person, in a cookie the
+# page's script sets and the server reads, so a page comes already hidden.
+HIDE_AMOUNTS = 'fiscus_hide_amounts'
+
+
 def render(
     request: Request,
     template: str,
@@ -309,6 +314,7 @@ def render(
         'flash': unquote(request.cookies.get('fiscus_flash', '')),
         'path': request.url.path,
         'is_htmx': request.headers.get('hx-request') == 'true',
+        'hide_amounts': request.cookies.get(HIDE_AMOUNTS) == '1',
     }
     data.update(context or {})
     resp = c.templates.TemplateResponse(

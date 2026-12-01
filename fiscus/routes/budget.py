@@ -16,7 +16,7 @@ from fiscus.domain.uploads import MAX_BYTES, ImportError_
 from fiscus.forms import FormError, iso_date, money, req_date, text
 from fiscus.models import Account, Budget, BudgetGroup, BudgetSpend, Category, Loan, User
 from fiscus.money import fmt
-from fiscus.services import budget_groups, budgeting, goals, ledger, loans
+from fiscus.services import budget_groups, budgeting, goals, history, ledger, loans
 from fiscus.services import budget_import as importer
 from fiscus.services.access import get_owned, maybe_owned, owned
 from fiscus.services.users import settings_for
@@ -98,6 +98,25 @@ def budget_page(
             'bill_cycles': budgeting.bill_cycles(db, user, start),
             'spread_pay': budgeting.spread_pay(db, user, start, end, today),
             'irregular': budgeting.irregular_pay(db, user, start, end, today),
+            'pace': history.pace(db, user, today) if start <= today <= end else None,
+        },
+    )
+
+
+@router.get('/budget/history')
+def budget_history(
+    request: Request,
+    user: User = Depends(current_user),
+    db: Session = DB,
+) -> Response:
+    """The last twelve budget months side by side, and each line's pace (D81)."""
+    today = ctx(request).clock.today()
+    return render(
+        request,
+        'budget/history.html',
+        {
+            'history': history.history(db, user, today),
+            'pace': history.pace(db, user, today),
         },
     )
 

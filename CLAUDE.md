@@ -25,10 +25,11 @@ paid from the budget, which takes it off its account, D76); forecasting with sce
 able to be a percentage (D79), its trend and what is free to spend as the budget has it, lines
 turned off staying off (D46, D47, D50, D51); the budget (each line its
 bills plus an estimate on top, D64; a line's entries in its Edit panel,
-moved or changed there, D72);
-bill import; the tax estimate, each job taxed on its own figures (D38),
+moved or changed there, D72; day-to-day spending against last month to the
+same day, D80; twelve budget months side by side with each line's pace, D81);
+bill import; bills' yearly total (D82); the tax estimate, each job taxed on its own figures (D38),
 less tax paid with a BAS, counted in its quarter's year (D75); the
-dashboard; ntfy reminders through ntfy.sh or a server of the person's own
+dashboard; every amount hidden on a device at a tap (D80); ntfy reminders through ntfy.sh or a server of the person's own
 (D53), payslips to put in among them; backups, downloaded from Settings;
 payslip PDFs, single or in bulk, recording schedule paydays; casual pay;
 savings goals inside accounts, out of the budget, one of them
@@ -146,12 +147,12 @@ fiscus/
   nav.py      the screens: sidebar, menu and bottom tabs (D67)
   domain/     recurrence, splits (migrations only), uploads, loan, forecast,
               tax, bill_import, budget_import, pdftext, payslip, pay, goals,
-              saving, arrange.
+              saving, arrange, history.
               Pure, no I/O.
   services/   access (ownership), auth (sessions, links, WebAuthn), users,
               ledger, pay, bills, forecasting, loans, taxes, budgeting,
               budget_import, budget_groups, bill_import, calendar_events,
-              reminders, ntfy, backup, versioning, audit, goals
+              reminders, ntfy, backup, versioning, audit, goals, history
   routes/     one module per screen
   templates/  Jinja2 + HTMX
   static/     css, js (app, webauthn, calendar, forecast-chart, sw.src.js),

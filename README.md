@@ -20,7 +20,8 @@
 
 - **A budget you keep by hand.** The month starts on payday. Take spending off
   as you go, save up for yearly costs a month at a time, and pay bills out of
-  their budget lines.
+  their budget lines. See how this month compares with the last, and a year of
+  months side by side.
 - **Bills on a calendar**, with due-soon and overdue reminders, marked paid in
   a tap.
 - **Accounts as your bank shows them.** Type balances in from your banking app;
@@ -33,7 +34,8 @@
 - **A tax estimate** for the financial year, against what you have set aside.
 - **Private by design.** One container and one SQLite file. Passkey sign-in, no
   telemetry, and no outside calls unless you turn on reminders through
-  [ntfy](https://ntfy.sh).
+  [ntfy](https://ntfy.sh). One tap blurs every amount when someone is looking
+  over your shoulder.
 
 Forecast and tax figures are estimates from your own data, not financial or
 tax advice.

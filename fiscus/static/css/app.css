@@ -180,6 +180,23 @@ html.drawer-open { overflow: hidden; }
 @keyframes drawer-in { from { transform: translateX(100%); } }
 @keyframes fade-in { from { opacity: 0; } }
 
+/* Hide amounts (D80): one switch on the top bar or in the sidebar. */
+.topbar-actions { display: flex; align-items: center; gap: 4px; }
+.topbar-actions .icon-btn { margin-right: 0; }
+.topbar-actions .icon-btn:last-child { margin-right: -10px; }
+.amounts-form { display: contents; }
+.amounts-btn .when-hidden, .hide-amounts .amounts-btn .when-shown { display: none; }
+.amounts-btn .when-shown, .hide-amounts .amounts-btn .when-hidden { display: inline-flex; }
+.side-btn { display: none; }
+.amounts-btn[aria-pressed="true"] { background: var(--active); }
+/* Every figure blurred where it stands, by the script's wrapping; until it
+   has run, the figures it is sure to wrap. Typed amounts blur until focused. */
+.amt { transition: filter 0.2s; }
+.hide-amounts .amt { display: inline-block; filter: blur(0.4em); -webkit-user-select: none; user-select: none; }
+.hide-amounts:not(.amounts-ready) .num, .hide-amounts:not(.amounts-ready) .stat .value { filter: blur(0.4em); }
+.hide-amounts input[inputmode="decimal"]:not(:focus) { color: transparent; text-shadow: 0 0 0.5em var(--text); }
+@media (prefers-reduced-motion: reduce) { .amt { transition: none; } }
+
 /* Runs along the top while a page is on its way. */
 .nav-progress { position: fixed; top: env(safe-area-inset-top); left: 0; z-index: 60; width: 100%; height: 2px; pointer-events: none; background: var(--text); transform-origin: 0 50%; transform: scaleX(0); animation: nav-progress 6s cubic-bezier(0.1, 0.7, 0.3, 1) 80ms forwards; }
 .nav-progress.done { transform: scaleX(1); opacity: 0; animation: none; transition: transform 0.2s, opacity 0.25s 0.15s; }
@@ -197,6 +214,11 @@ html.drawer-open { overflow: hidden; }
   .sidebar a:not(.brand):hover { background: var(--hover); }
   .sidebar a.active { background: var(--active); font-weight: 500; }
   .sidebar a.active svg { color: var(--text); }
+  .sidebar .side-btn { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 6px 12px; border: none; border-radius: var(--radius-control); background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; transition: background-color 0.15s; }
+  .sidebar .side-btn svg { color: var(--muted); }
+  .sidebar .side-btn:hover { background: var(--hover); }
+  .sidebar .side-btn[aria-pressed="true"] { background: var(--active); font-weight: 500; }
+  .sidebar .side-btn[aria-pressed="true"] svg { color: var(--text); }
   .sidebar .user { margin-top: auto; padding: 14px 12px 0; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .sidebar .user .who { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sidebar .user .btn-link { font-size: 13px; color: var(--muted); }
@@ -429,6 +451,26 @@ code { padding: 1px 4px; border-radius: 4px; background: var(--raised); }
 .dot-pay { background: var(--positive); }
 .dot-loan { background: transparent; box-shadow: inset 0 0 0 1.5px var(--muted); }
 .dot-overdue { background: var(--negative); }
+.dot-in { background: var(--chart); }
+.dot-out { background: var(--muted); }
+.legend .legend-dot:not(:first-child) { margin-left: 12px; }
+
+/* Budget history (D81): bars drawn on the server as SVG, heights in
+   attributes (no style="" under the CSP), colours from the tokens. */
+.bars { display: block; width: 100%; height: 160px; }
+.bars rect.in { fill: var(--chart); }
+.bars rect.out { fill: var(--muted); }
+.bars rect.now, .spark rect.now { opacity: 0.45; }
+.bars .base, .spark .base { stroke: var(--border); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.bar-labels { display: flex; margin: 6px 0 0; text-align: center; }
+.bar-labels span { flex: 1 1 0; min-width: 0; }
+.bar-labels .now { color: var(--text); font-weight: 500; }
+.card .bar-labels + .kpis { margin-top: 16px; }
+.spark { display: block; width: 100%; max-width: 160px; height: 28px; margin-top: 6px; }
+.spark rect { fill: var(--chart); }
+.pace { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 24px; }
+.pace .value { font-size: var(--fs-kpi); font-weight: 500; line-height: 1.15; }
+.pace p { flex: 1 1 260px; }
 /* uPlot: its legend in the text face, sentence case, quiet. */
 .uplot { font-family: inherit; }
 .uplot .u-legend { margin-top: 10px; font-size: 13px; color: var(--muted); text-align: left; }

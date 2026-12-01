@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Budget history{% endblock %}
+{% macro month_name(m) -%}
+  {{ m.start | d('month') if m.start.day == 1 else (m.start | d('dm')) ~ ' to ' ~ (m.end | d('dm')) }}
+{%- endmacro %}
+{% block content %}
+  {% set h = history %}
+  <div class="page-head">
+    <div>
+      <h1>Budget history</h1>
+      <span class="sub">The last {{ h.months | length }} budget months, side by side{% if h.since %}, from your first entry on {{ h.since | d }}{% endif %}</span>
+    </div>
+    <a class="btn" href="/budget">{{ icon('left') }} Budget</a>
+  </div>
+
+  {% if not h.since %}
+    <div class="card">
+      <p class="muted mb-0">Nothing here yet. Take spending off the <a href="/budget">budget</a> or mark a bill paid, and each budget month builds up here.</p>
+    </div>
+  {% else %}
+    {% if pace %}
+      <section class="card mb" id="pace">
+        <h2>Day-to-day spending</h2>
+        <div class="pace">
+          <div>
+            <div class="value num">{{ pace.now_cents | money }}</div>
+            <span class="text-sm muted">so far, {{ pace.day }} day{{ '' if pace.day == 1 else 's' }} into this budget month</span>
+          </div>
+          <p class="mb-0">
+            {% if pace.state == 'same' %}The same as by this day last month.
+            {% else %}<strong class="{{ 'neg' if pace.state == 'more' else 'pos' }}">{{ pace.diff_cents | abs | money }} {{ pace.state }}</strong> than by this day last month, when it was {{ pace.then_cents | money }}.{% endif %}
+            Last month came to {{ pace.then_total_cents | money }} in all.
+          </p>
+        </div>
+        <p class="card-note">What you take off the budget by hand: groceries, fuel and the like. Bills, loan repayments and money put aside into goals are left out, since they are known amounts.</p>
+      </section>
+    {% endif %}
+
+    <section class="card" id="in-out">
+      <div class="card-head">
+        <h2>In and out</h2>
+        <span class="legend text-sm muted"><span class="legend-dot dot-in"></span>In <span class="legend-dot dot-out"></span>Out</span>
+      </div>
+      <svg class="bars" viewBox="0 0 {{ h.shown | length * 10 }} 100" preserveAspectRatio="none" role="img" aria-label="Money in and out each budget month, oldest first. The table below has the figures.">
+        {% for m, i, o in h.bars %}
+          {% set x = loop.index0 * 10 %}
+          {% if i %}<rect class="in{{ ' now' if m.under_way else '' }}" x="{{ x + 1.5 }}" y="{{ 100 - i }}" width="3.4" height="{{ i }}"/>{% endif %}
+          {% if o %}<rect class="out{{ ' now' if m.under_way else '' }}" x="{{ x + 5.1 }}" y="{{ 100 - o }}" width="3.4" height="{{ o }}"/>{% endif %}
+        {% endfor %}
+        <line class="base" x1="0" y1="100" x2="{{ h.shown | length * 10 }}" y2="100"/>
+      </svg>
+      <div class="bar-labels text-xs muted" aria-hidden="true">
+        {% for m in h.shown %}<span class="{{ 'now' if m.under_way else '' }}">{{ m.start.strftime('%b') }}</span>{% endfor %}
+      </div>
+      <div class="kpis cols-3">
+        <div class="stat">
+          <div class="label">In</div>
+          <div class="value">{{ h.in_cents | money }}</div>
+          <span class="text-sm muted">{% if h.average_in_cents is not none %}{{ h.average_in_cents | money }} a month on average{% else %}so far{% endif %}</span>
+        </div>
+        <div class="stat">
+          <div class="label">Out</div>
+          <div class="value">{{ h.out_cents | money }}</div>
+          <span class="text-sm muted">{% if h.average_out_cents is not none %}{{ h.average_out_cents | money }} a month on average{% else %}so far{% endif %}</span>
+        </div>
+        <div class="stat">
+          <div class="label">Left over</div>
+          <div class="value {{ 'neg' if h.in_cents < h.out_cents else '' }}">{{ (h.in_cents - h.out_cents) | money }}</div>
+          <span class="text-sm muted">{% if h.average_left_cents is not none %}{{ h.average_left_cents | money }} a month on average, over the {{ h.complete | length }} budget month{{ '' if h.complete | length == 1 else 's' }} gone by{% else %}in less out, so far{% endif %}</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card mt" id="months">
+      <h2>Month by month</h2>
+      <div class="table-wrap">
+        <table class="stack-table cols-3">
+          <thead><tr><th>Budget month</th><th class="num">In</th><th class="num">Out</th><th class="num">Left over</th></tr></thead>
+          <tbody>
+            {% for m in h.months | reverse if m.recorded %}
+              <tr>
+                <td><a href="/budget?month={{ m.start.strftime('%Y-%m') }}">{{ month_name(m) }}</a>{% if m.under_way %} <span class="pill">So far</span>{% endif %}</td>
+                <td class="num" data-label="In">{{ m.in_cents | money }}</td>
+                <td class="num" data-label="Out">{{ m.out_cents | money }}</td>
+                <td class="num {{ 'neg' if m.left_cents < 0 else '' }}" data-label="Left over">{{ m.left_cents | money }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="card-note">In is your payslips by the day they were paid, and income taken off an income line. Out is what the budget counts as spent: what you take off by hand, bills marked paid and home loan repayments. Tap a month to open its budget.</p>
+    </section>
+
+    <section class="card mt" id="by-line">
+      <h2>By line</h2>
+      <div class="table-wrap">
+        <table class="stack-table cols-3 lines-table">
+          <thead><tr><th>Line</th><th class="num">A month</th><th class="num">A year at this pace</th><th class="num">Last {{ h.recorded | length }} month{{ '' if h.recorded | length == 1 else 's' }}</th></tr></thead>
+          <tbody>
+            {% for ln in h.lines %}
+              <tr>
+                <td>
+                  <a href="{{ ln.href }}">{{ ln.name }}</a>
+                  <svg class="spark" viewBox="0 0 {{ h.shown | length * 10 }} 100" preserveAspectRatio="none" aria-hidden="true">
+                    {% for m, b in h.line_bars(ln) %}{% if b %}<rect class="{{ 'now' if m.under_way else '' }}" x="{{ loop.index0 * 10 + 1 }}" y="{{ 100 - b }}" width="8" height="{{ b }}"/>{% endif %}{% endfor %}
+                    <line class="base" x1="0" y1="100" x2="{{ h.shown | length * 10 }}" y2="100"/>
+                  </svg>
+                </td>
+                <td class="num" data-label="A month">{{ ln.month_cents | money if ln.month_cents is not none else '-' }}</td>
+                <td class="num" data-label="A year">{{ ln.year_cents | money if ln.year_cents is not none else '-' }}</td>
+                <td class="num" data-label="Last {{ h.recorded | length }} months">{{ ln.total_cents | money }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="4" class="muted">Nothing spent yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="card-note">{% if h.complete %}A year at this pace is what you took off each line by hand, on average over the {{ h.complete | length }} budget month{{ '' if h.complete | length == 1 else 's' }} gone by, for a year, plus its bills at what they come to in a year. A month is a twelfth of it.{% else %}A year at this pace shows once a budget month has gone by.{% endif %}</p>
+    </section>
+  {% endif %}
+{% endblock %}

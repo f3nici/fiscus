@@ -1,6 +1,6 @@
 {% from "_macros.html" import icon, mark with context %}
 <!DOCTYPE html>
-<html lang="en-AU">
+<html lang="en-AU"{% if hide_amounts %} class="hide-amounts"{% endif %}>
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -30,6 +30,15 @@
   </head>
   <body hx-boost="true" hx-headers='{"X-CSRF-Token": "{{ csrf_token }}"}'>
     {% block body %}
+      {# One switch for every money figure on the device (D80): a form for
+         when the script has not run, which the script answers itself. #}
+      {% macro amounts_toggle(cls) -%}
+        <form class="amounts-form" method="post" action="/amounts" data-amounts>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="back" value="{{ request.url.path }}{{ '?' ~ request.url.query if request.url.query else '' }}">
+          <button class="{{ cls }} amounts-btn" type="submit" aria-pressed="{{ 'true' if hide_amounts else 'false' }}" aria-label="Hide amounts" title="Hide amounts"><span class="when-shown">{{ icon('eye') }}</span><span class="when-hidden">{{ icon('eye-off') }}</span>{{ caller() if caller else '' }}</button>
+        </form>
+      {%- endmacro %}
       {% macro nav_link(s) -%}
         <a href="{{ s.href }}" data-nav="{{ s.match | join(' ') }}"{% if s.current(path) %} class="active" aria-current="page"{% endif %}>{{ icon(s.icon) }}{{ caller() }}</a>
       {%- endmacro %}
@@ -43,6 +52,7 @@
           {% for s in screens if s.you %}
             {% call nav_link(s) %} {{ s.label }}{% endcall %}
           {% endfor %}
+          {% call amounts_toggle('side-btn') %}<span>Hide amounts</span>{% endcall %}
           <form class="user" method="post" action="/auth/logout" hx-boost="false">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <span class="who">{{ user.display_name if user else '' }}</span>
@@ -53,7 +63,10 @@
         <div class="grow">
           <header class="topbar">
             <a class="brand" href="/">{{ mark() }} Fiscus</a>
-            <a class="icon-btn" href="/more" hx-boost="false" role="button" data-drawer-open aria-controls="drawer" aria-expanded="false" aria-label="Menu">{{ icon('menu') }}</a>
+            <div class="topbar-actions">
+              {{ amounts_toggle('icon-btn') }}
+              <a class="icon-btn" href="/more" hx-boost="false" role="button" data-drawer-open aria-controls="drawer" aria-expanded="false" aria-label="Menu">{{ icon('menu') }}</a>
+            </div>
           </header>
           <main class="main" id="main">
             {% if flash %}<div data-flash class="hidden">{{ flash }}</div>{% endif %}

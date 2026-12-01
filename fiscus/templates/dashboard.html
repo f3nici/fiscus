@@ -164,6 +164,9 @@
           {% endfor %}
         </ul>
         {% if spending %}<p class="card-note">{{ budget.to_spend_cents | money }} still to spend until {{ budget_end | d('dm') }}.</p>{% endif %}
+        {% if pace %}
+          <p class="card-note" id="pace-note">Day-to-day spending {{ pace.now_cents | money }} so far, {% if pace.state == 'same' %}the same as{% else %}<span class="{{ 'neg' if pace.state == 'more' else 'pos' }}">{{ pace.diff_cents | abs | money }} {{ pace.state }}</span> than{% endif %} by this day last month. <a href="/budget/history">History</a></p>
+        {% endif %}
         {% if over %}
           <p class="card-note neg">Over budget: {% for r in over %}{{ r.category.name }}{{ ', ' if not loop.last else '' }}{% endfor %}</p>
         {% endif %}

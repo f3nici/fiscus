@@ -19,6 +19,7 @@ from fiscus.services import (
     calendar_events,
     forecasting,
     goals,
+    history,
     ledger,
     loans,
     pay,
@@ -94,6 +95,7 @@ def dashboard(request: Request, user: User = Depends(current_user), db: Session 
             'goals': goals.views(db, user, today),
             'loans': loan_rows,
             'has_any': has_any,
+            'pace': history.pace(db, user, today),
         },
     )
 

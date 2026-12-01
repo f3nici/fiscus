@@ -21,7 +21,17 @@ from fiscus.services import audit, backup, ntfy
 from fiscus.services import auth as svc
 from fiscus.services.access import in_range, owned
 from fiscus.services.users import passkey_count, settings_for
-from fiscus.web import DB, admin_user, client_ip, ctx, current_user, redirect, render
+from fiscus.web import (
+    DB,
+    HIDE_AMOUNTS,
+    admin_user,
+    client_ip,
+    ctx,
+    current_user,
+    local_path,
+    redirect,
+    render,
+)
 
 router = APIRouter()
 
@@ -376,3 +386,27 @@ def download_backup(
         filename=path.name,
         background=BackgroundTask(shutil.rmtree, path.parent, ignore_errors=True),
     )
+
+
+@router.post('/amounts')
+def toggle_amounts(
+    request: Request,
+    back: str = Form('/'),
+    user: User = Depends(current_user),
+) -> Response:
+    """Hide amounts or show them again on this device (D80). The page's script
+    does this itself; this is for when it has not run."""
+    hide = request.cookies.get(HIDE_AMOUNTS) != '1'
+    resp = redirect(local_path(back), request=request)
+    if hide:
+        resp.set_cookie(
+            HIDE_AMOUNTS,
+            '1',
+            max_age=365 * 24 * 3600,
+            path='/',
+            samesite='lax',
+            secure=ctx(request).settings.cookie_secure,
+        )
+    else:
+        resp.delete_cookie(HIDE_AMOUNTS, path='/')
+    return resp

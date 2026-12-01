@@ -25,8 +25,63 @@
       setTimeout(() => el.remove(), 4000);
     }
     document.body.appendChild(el);
+    wrapAmounts(el);
   }
   window.fiscusToast = toast;
+
+  // ---------------------------------------------------------- hide amounts
+  // Every money figure is wrapped where it stands, so one class on the page
+  // blurs them all (D80). The choice is kept for the device in a cookie the
+  // server reads, so a page comes already hidden. Charts mask their own.
+  const MONEY = /[-+]?\$\d[\d,]*(?:\.\d+)?(?:[km](?![a-z]))?/g;
+  const KEEP = 'script, style, textarea, option, title, svg, .amt, .uplot';
+  function wrapAmounts(root) {
+    const base = root && root.nodeType === 1 ? root : document.body;
+    if (!base) return;
+    const walker = document.createTreeWalker(base, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        const p = node.parentElement;
+        if (!p || p.closest(KEEP)) return NodeFilter.FILTER_REJECT;
+        MONEY.lastIndex = 0;
+        return MONEY.test(node.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+      },
+    });
+    const found = [];
+    while (walker.nextNode()) found.push(walker.currentNode);
+    found.forEach((node) => {
+      const text = node.nodeValue;
+      const frag = document.createDocumentFragment();
+      let at = 0;
+      for (const m of text.matchAll(MONEY)) {
+        if (m.index > at) frag.appendChild(document.createTextNode(text.slice(at, m.index)));
+        const span = document.createElement('span');
+        span.className = 'amt';
+        span.textContent = m[0];
+        frag.appendChild(span);
+        at = m.index + m[0].length;
+      }
+      if (at < text.length) frag.appendChild(document.createTextNode(text.slice(at)));
+      node.parentNode.replaceChild(frag, node);
+    });
+    document.documentElement.classList.add('amounts-ready');
+  }
+  function amountsHidden() {
+    return document.documentElement.classList.contains('hide-amounts');
+  }
+  function hideAmounts(on) {
+    document.documentElement.classList.toggle('hide-amounts', on);
+    const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = 'fiscus_hide_amounts=' + (on ? '1; Max-Age=31536000' : '; Max-Age=0') + '; Path=/; SameSite=Lax' + secure;
+    document.querySelectorAll('form[data-amounts] [aria-pressed]').forEach((b) => b.setAttribute('aria-pressed', String(on)));
+    document.dispatchEvent(new CustomEvent('fiscus:amounts', { detail: { hidden: on } }));
+  }
+  document.addEventListener('submit', (e) => {
+    if (!e.target.matches || !e.target.matches('form[data-amounts]')) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    hideAmounts(!amountsHidden());
+    toast(amountsHidden() ? 'Amounts hidden on this device' : 'Amounts shown');
+  }, true);
 
   // ------------------------------------------------------- service worker
   if ('serviceWorker' in navigator) {
@@ -489,6 +544,7 @@
   }
 
   function init(root) {
+    wrapAmounts(root);
     showKind(root);
     const flash = root.querySelector && root.querySelector('[data-flash]');
     if (flash && flash.textContent.trim()) toast(flash.textContent.trim());
