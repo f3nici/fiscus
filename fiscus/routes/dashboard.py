@@ -88,6 +88,7 @@ def dashboard(request: Request, user: User = Depends(current_user), db: Session 
             'spend_cats': [r.category for r in rows if r.has_budget and not r.category.is_income],
             'spend_accts': accts,
             'spend_from': ledger.spending_account(db, user, accts),
+            'usage': ledger.spend_usage(db, user, today),
             'start': start,
             'end': end,
             'current': True,

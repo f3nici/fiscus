@@ -1,14 +1,14 @@
 {# Taking spending off a budget (D84): the form in its sheet, on the budget
  and on the dashboard. Needs spend_cats, spend_accts, spend_from, start,
  end, current and back. #}
-{% from "_macros.html" import help %}
+{% from "_macros.html" import help, category_options %}
 <form id="spend" method="post" action="/budget/spend">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <input type="hidden" name="back" value="{{ back }}">
   <div class="form-grid spend-grid{{ '' if spend_accts else ' no-account' }}">
     <div class="field">
       <label class="label" for="spend_category">Category</label>
-      <select class="input" id="spend_category" name="category_id">{% for c in spend_cats %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select>
+      <select class="input" id="spend_category" name="category_id">{{ category_options(spend_cats, usage) }}</select>
     </div>
     <div class="field">
       <span class="label glue"><label for="spend_amount">Amount spent</label>{% call help('spend', 'About taking spending off') %}It comes off the account it was paid from too, until you next type that balance in, so spending within a budget leaves what is free in your accounts as it was. A negative amount puts money back, for a refund. Bills you tick as paid come off their category by themselves.{% endcall %}</span>

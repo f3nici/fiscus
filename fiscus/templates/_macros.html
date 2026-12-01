@@ -119,3 +119,15 @@
     <div class="menu" role="menu">{{ caller() }}</div>
   </details>
 {%- endmacro %}
+
+{# Categories to choose from, the most used first (D85): up to five in their
+   own group, then every other by name. `used` counts each one's use by id. #}
+{% macro category_options(cats, used, selected=none) -%}
+  {%- set most, rest = by_use(cats, used) -%}
+  {%- if most -%}
+    <optgroup label="Most used">{% for c in most %}<option value="{{ c.id }}" {{ 'selected' if c.id == selected else '' }}>{{ c.name }}</option>{% endfor %}</optgroup>
+    <optgroup label="All categories">{% for c in rest | sort(attribute='name') %}<option value="{{ c.id }}" {{ 'selected' if c.id == selected else '' }}>{{ c.name }}</option>{% endfor %}</optgroup>
+  {%- else -%}
+    {% for c in cats | sort(attribute='name') %}<option value="{{ c.id }}" {{ 'selected' if c.id == selected else '' }}>{{ c.name }}</option>{% endfor %}
+  {%- endif -%}
+{%- endmacro %}

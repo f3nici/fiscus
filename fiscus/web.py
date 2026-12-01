@@ -20,6 +20,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from fiscus import __version__, nav
 from fiscus.clock import Clock, utcnow_naive
 from fiscus.config import Settings
+from fiscus.domain import arrange
 from fiscus.models import AuthSession, User, UserSettings
 from fiscus.money import fmt, fmt_plain, fmt_short
 from fiscus.security.ratelimit import RateLimiter
@@ -286,6 +287,7 @@ def make_templates() -> Jinja2Templates:
     env.filters['tojson_attr'] = lambda v: json.dumps(v, separators=(',', ':'))
     env.globals['version'] = __version__
     env.globals['screens'] = nav.SCREENS
+    env.globals['by_use'] = arrange.by_use
     return t
 
 
