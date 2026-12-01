@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, money_cell, estimate, help %}
+{% from "_macros.html" import icon, money_cell, estimate, help, titled %}
 {% block title %}Forecast{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -61,7 +61,7 @@
 
   <div class="grid grid-2 mt">
     <div class="card">
-      <h2>Day-to-day spending assumed{% call help('assumed', 'About spending assumed') %}Your average over the last 3 months, excluding bills (which are forecast from their schedule). Tick "use in forecast" on a <a href="/budget">budget</a> line to use that amount instead.{% endcall %}</h2>
+      <h2>{% call titled('Day-to-day spending assumed', 'assumed', 'About spending assumed') %}Your average over the last 3 months, excluding bills (which are forecast from their schedule). Tick "use in forecast" on a <a href="/budget">budget</a> line to use that amount instead.{% endcall %}</h2>
       <ul class="list">
         {% for e in estimates %}
           <li><span>{{ e.name }} <span class="pill">{{ 'budget' if e.source == 'budget' else '3-month average' }}</span></span>{{ money_cell(e.monthly_cents) }}</li>
@@ -73,7 +73,7 @@
     </div>
 
     <div class="card">
-      <h2>Planned transfers{% call help('transfers', 'About planned transfers') %}Regular moves between your own accounts, such as setting money aside for tax.{% endcall %}</h2>
+      <h2>{% call titled('Planned transfers', 'transfers', 'About planned transfers') %}Regular moves between your own accounts, such as setting money aside for tax.{% endcall %}</h2>
       <ul class="list">
         {% for t in transfers %}
           <li>

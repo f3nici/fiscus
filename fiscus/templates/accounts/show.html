@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import money_cell, help %}
+{% from "_macros.html" import money_cell, help, sheet, icon %}
 {% block title %}{{ account.name }}{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -7,25 +7,24 @@
       <h1>{{ account.name }}</h1>
       <span class="muted text-sm">{{ labels[account.type] }}{% if account.is_set_aside %} · tax set-aside{% endif %}</span>
     </div>
-    <div class="row">
+    <div class="row head-actions">
       <a class="btn" href="/accounts/{{ account.id }}/edit">Edit</a>
+      <button class="btn btn-primary fab" type="button" data-open="balance-sheet">{{ icon('pencil') }} Update balance</button>
     </div>
   </div>
-  <div class="grid grid-2">
-    <div class="card stat">
-      <div class="label">Balance</div>
-      <div class="value">{{ balance | money }}</div>
-      <span class="text-sm muted">{% if account.balance_updated_on %}Updated {{ account.balance_updated_on | d }}{% if moves %}, plus what has moved it since{% endif %}{% else %}Not updated yet{% endif %}</span>
-    </div>
-    <form class="card" method="post" action="/accounts/{{ account.id }}/balance">
+  <div class="card stat">
+    <div class="label">Balance</div>
+    <div class="value">{{ balance | money }}</div>
+    <span class="text-sm muted">{% if account.balance_updated_on %}Updated {{ account.balance_updated_on | d }}{% if moves %}, plus what has moved it since{% endif %}{% else %}Not updated yet{% endif %}</span>
+  </div>
+  {% call sheet('balance-sheet', 'Update ' ~ account.name) %}
+    <form id="balance-form" method="post" action="/accounts/{{ account.id }}/balance">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <span class="label"><label for="balance">What it is at today</label>{% call help('balance', 'About the balance') %}From your banking app. Credit cards owing money are negative.{% endcall %}</span>
-      <div class="row">
-        <input class="input grow" id="balance" name="balance" inputmode="decimal" value="{{ balance | money_plain }}" required>
-        <button class="btn btn-primary" type="submit">Update</button>
-      </div>
+      <p class="muted text-sm">What it is at today, from your banking app. Credit cards owing money are negative.</p>
+      <div class="field"><label class="label" for="balance">Balance</label><input class="input" id="balance" name="balance" inputmode="decimal" value="{{ balance | money_plain }}" required></div>
+      <div class="sheet-actions"><button class="btn btn-primary" type="submit">Update</button></div>
     </form>
-  </div>
+  {% endcall %}
   {% if moves %}
     <div class="card mt">
       <h2>Since {{ account.balance_updated_on | d }}{% call help('since', 'About what moved it') %}Bills and loan repayments marked paid, payslips, spending taken off the budget and money taken out of goals since you typed the balance in have moved it. Typing it in again starts afresh from what the bank shows.{% endcall %}</h2>

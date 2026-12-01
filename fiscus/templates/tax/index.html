@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import estimate, icon, help %}
+{% from "_macros.html" import estimate, icon, help, titled %}
 {% block title %}Tax{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -27,7 +27,7 @@
   </div>
 
   <div class="card mt" id="bas">
-    <h2>Tax paid with your BAS{% call help('bas', 'About BAS payments') %}The PAYG instalment on each BAS: income tax for the year, paid ahead, so it comes off what you owe. It counts in the financial year of the quarter it is for, so April to June, paid in July, counts in the year before. Leave out any GST.{% endcall %}</h2>
+    <h2>{% call titled('Tax paid with your BAS', 'bas', 'About BAS payments') %}The PAYG instalment on each BAS: income tax for the year, paid ahead, so it comes off what you owe. It counts in the financial year of the quarter it is for, so April to June, paid in July, counts in the year before. Leave out any GST.{% endcall %}</h2>
     <ul class="list">
       {% for p, source, fy in payments %}
         <li>

@@ -433,6 +433,31 @@
     }, 0);
   });
 
+  // ------------------------------------------------------------ the sheets
+  // A form over the page (D84): opened by a button naming it, by a link or a
+  // save coming back to something inside it, or by the page (data-autoshow).
+  function openSheet(d) {
+    if (!d || d.open) return;
+    document.querySelectorAll('dialog.sheet[open]').forEach((o) => o.close());
+    document.querySelectorAll('details.pick[open]').forEach((o) => { o.open = false; });
+    d.showModal();
+  }
+  document.addEventListener('click', (e) => {
+    const opener = e.target.closest('[data-open]');
+    if (opener) {
+      e.preventDefault();
+      openSheet(document.getElementById(opener.getAttribute('data-open')));
+      return;
+    }
+    // Its own close button, or a tap on the dimmed page around it.
+    const d = e.target.closest && e.target.closest('dialog.sheet');
+    if (d && d.open && (e.target === d || e.target.closest('[data-close]'))) d.close();
+  });
+  function autoshow(root) {
+    const d = (root.querySelector ? root : document).querySelector('dialog.sheet[data-autoshow]');
+    if (d) openSheet(d);
+  }
+
   // ------------------------------------------------- open what a link is to
   // A part of the page folded away (D83) opens when a link, or a save coming
   // back, goes to something inside it.
@@ -440,6 +465,11 @@
     const id = decodeURIComponent(window.location.hash.slice(1));
     const el = id && document.getElementById(id);
     if (!el) return;
+    const sheet = el.closest('dialog.sheet');
+    if (sheet) {
+      openSheet(sheet);
+      return;
+    }
     let shut = false;
     for (let d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) {
       if (!d.open) {
@@ -570,6 +600,7 @@
   function init(root) {
     wrapAmounts(root);
     showKind(root);
+    autoshow(root);
     const flash = root.querySelector && root.querySelector('[data-flash]');
     if (flash && flash.textContent.trim()) toast(flash.textContent.trim());
   }

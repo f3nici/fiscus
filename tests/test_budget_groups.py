@@ -238,7 +238,9 @@ def test_each_save_comes_back_to_what_it_changed(env: Env) -> None:
     )
     fun = _cat(env, 'Fun')
     assert goes('/budget', {'amount': '50'}) == f'{back}#add-line'
-    assert goes('/budget/spend', {'category_id': str(fun), 'amount': '5'}) == f'{back}#spend'
+    # A spend comes back to its line; one to put right opens its sheet again (D84).
+    assert goes('/budget/spend', {'category_id': str(fun), 'amount': '5'}) == f'{back}#line-{fun}'
+    assert goes('/budget/spend', {'category_id': str(fun), 'amount': 'x'}) == f'{back}#spend'
     with env.db() as db:
         spend = db.execute(select(BudgetSpend.id)).scalar_one()
     a.post('/budget', data={'new_category': 'Food', 'amount': '50'})
@@ -255,4 +257,11 @@ def test_each_save_comes_back_to_what_it_changed(env: Env) -> None:
     )
     assert resp.headers['location'] == f'{back}#line-{fun}'
     resp = a.post('/budget/start-day', data={'start_day': '15'})
+    assert resp.headers['location'] == '/budget'
+    resp = a.post('/budget/start-day', data={'start_day': '40'})
     assert resp.headers['location'] == '/budget#start-day'
+    # From the dashboard, back to it.
+    resp = a.post('/budget/spend', data={'back': '/', 'category_id': str(fun), 'amount': '2'})
+    assert resp.headers['location'] == '/'
+    resp = a.post('/budget/spend', data={'back': '/', 'category_id': str(fun), 'amount': 'x'})
+    assert resp.headers['location'] == '/#spend'

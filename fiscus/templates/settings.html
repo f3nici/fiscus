@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, help with context %}
+{% from "_macros.html" import icon, help, titled with context %}
 {% block title %}Settings{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -16,7 +16,7 @@
   <div class="settings">
     <section>
       <div class="about">
-        <h2>Passkeys{% call help('passkeys', 'About passkeys') %}How you sign in: one passkey for each phone or computer. There is no password.{% endcall %}</h2>
+        <h2>{% call titled('Passkeys', 'passkeys', 'About passkeys') %}How you sign in: one passkey for each phone or computer. There is no password.{% endcall %}</h2>
       </div>
     <div class="card" data-passkey-register data-start="/settings/passkeys/options" data-finish="/settings/passkeys/verify">
       <ul class="list">
@@ -47,7 +47,7 @@
           <li class="muted">No passkeys.</li>
         {% endfor %}
       </ul>
-      <h3 class="mt">Add a passkey on this device{% call help('passkey', 'About adding a passkey') %}To add another phone or computer, sign in on it with a passkey you already have (most browsers offer a QR code to scan with your phone), then add one there. Lost every passkey? On the server, <code>python -m fiscus.cli recovery-link {{ user.username }}</code> prints a recovery link.{% endcall %}</h3>
+      <h3 class="mt">{% call titled('Add a passkey on this device', 'passkey', 'About adding a passkey') %}To add another phone or computer, sign in on it with a passkey you already have (most browsers offer a QR code to scan with your phone), then add one there. Lost every passkey? On the server, <code>python -m fiscus.cli recovery-link {{ user.username }}</code> prints a recovery link.{% endcall %}</h3>
       <div class="field"><label class="label" for="passkey_name">Name</label><input class="input" id="passkey_name" name="passkey_name" maxlength="80"></div>
       <div data-passkey-status class="hidden"></div>
       <button class="btn btn-primary" type="button" data-passkey-go {{ 'disabled' if not passkeys_allowed }}>Add passkey</button>
@@ -56,7 +56,7 @@
 
     <section>
       <div class="about">
-        <h2>Signed in{% call help('sessions', 'About signing out') %}The devices signed in now. Revoking a passkey signs out every other device too. A recovery link signs out everywhere before it signs you in.{% endcall %}</h2>
+        <h2>{% call titled('Signed in', 'sessions', 'About signing out') %}The devices signed in now. Revoking a passkey signs out every other device too. A recovery link signs out everywhere before it signs you in.{% endcall %}</h2>
       </div>
     <div class="card" id="sessions">
       <ul class="list">
@@ -80,7 +80,7 @@
 
     <section>
       <div class="about">
-        <h2>Forecast and warnings{% call help('forecast-settings', 'About forecast settings') %}When an account counts as low, how far the forecast looks ahead, and which account day-to-day spending comes from.{% endcall %}</h2>
+        <h2>{% call titled('Forecast and warnings', 'forecast-settings', 'About forecast settings') %}When an account counts as low, how far the forecast looks ahead, and which account day-to-day spending comes from.{% endcall %}</h2>
         <p class="now">Warns below {{ prefs.low_balance_cents | money }} · {{ prefs.forecast_months }} months ahead</p>
       </div>
     <div class="card">
@@ -100,7 +100,7 @@
 
     <section>
       <div class="about">
-        <h2>Reminders (ntfy){% call help('ntfy', 'About reminders') %}Optional pushes through ntfy: the public ntfy.sh or a server of your own. Off until you turn them on. Each one names a bill, a date and an amount, never an account.{% endcall %}</h2>
+        <h2>{% call titled('Reminders (ntfy)', 'ntfy', 'About reminders') %}Optional pushes through ntfy: the public ntfy.sh or a server of your own. Off until you turn them on. Each one names a bill, a date and an amount, never an account.{% endcall %}</h2>
         <p class="now">{{ ('On, sent at ' ~ ('%02d:00' | format(prefs.ntfy_hour))) if prefs.ntfy_enabled else 'Off' }}</p>
       </div>
     <div class="card">
@@ -140,7 +140,7 @@
 
     <section>
       <div class="about">
-        <h2>Bottom tabs{% call help('tabs', 'About bottom tabs') %}The bar along the bottom on a phone, and in the app once installed. Keep two to five screens there, in this order; every screen is in the menu too.{% endcall %}</h2>
+        <h2>{% call titled('Bottom tabs', 'tabs', 'About bottom tabs') %}The bar along the bottom on a phone, and in the app once installed. Keep two to five screens there, in this order; every screen is in the menu too.{% endcall %}</h2>
       </div>
     <div class="card" id="tabs">
       {% if tabs_error %}<div class="alert alert-error">{{ tabs_error }}</div>{% endif %}
@@ -175,7 +175,7 @@
     {% if user.is_admin %}
     <section>
       <div class="about">
-        <h2>Backups{% call help('restore', 'About backups') %}A copy of the whole database is written to <code>/data/backups</code> every night and kept for {{ retention }} days. Download one to keep somewhere else, and store it carefully: it holds all your finances.<span class="p">Restore with the container stopped: <code>docker compose run --rm fiscus python -m fiscus.cli restore /data/backups/&lt;file&gt;</code></span>{% endcall %}</h2>
+        <h2>{% call titled('Backups', 'restore', 'About backups') %}A copy of the whole database is written to <code>/data/backups</code> every night and kept for {{ retention }} days. Download one to keep somewhere else, and store it carefully: it holds all your finances.<span class="p">Restore with the container stopped: <code>docker compose run --rm fiscus python -m fiscus.cli restore /data/backups/&lt;file&gt;</code></span>{% endcall %}</h2>
       </div>
       <div class="card" id="backups">
         <div class="row">
