@@ -14,6 +14,7 @@ import socket
 import threading
 import time
 from collections.abc import Iterator
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -869,5 +870,111 @@ def test_bas_payment_on_a_phone(server: tuple[str, Any], browser: Any) -> None:
         page.locator('#bas').screenshot(path=f'{shots}/bas.png')
     page.goto(f'{base}/goals')
     assert '$1,650.00' in page.content()
+    assert errors == [], errors
+    context.close()
+
+
+def test_hide_amounts_and_history_on_a_phone(server: tuple[str, Any], browser: Any) -> None:
+    """Hide amounts blurs every figure and stays for the device across pages
+    and reloads (D80); budget history draws its bars and fits a phone (D81)."""
+    base, ctx = server
+    with ctx.sessions() as db:
+        alex = create_user(db, ctx.clock, 'alex', 'Alex', is_admin=True)
+        token = auth_service.start_session(
+            db, ctx.settings, ctx.clock, alex, 'test', '127.0.0.1', 'pytest'
+        )
+        db.commit()
+    context = browser.new_context(
+        viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True
+    )
+    context.add_cookies([{'name': ctx.settings.session_cookie, 'value': token, 'url': base}])
+    page = context.new_page()
+    errors: list[str] = []
+    page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    fits = 'document.documentElement.scrollWidth <= document.documentElement.clientWidth'
+    shots = os.environ.get('FISCUS_SHOTS')
+
+    page.goto(f'{base}/budget')
+    csrf = next(c['value'] for c in context.cookies() if c['name'] == ctx.settings.csrf_cookie)
+
+    def post(path: str, form: dict[str, str]) -> None:
+        resp = page.request.post(
+            f'{base}{path}', form=form, headers={'X-CSRF-Token': csrf}, max_redirects=0
+        )
+        assert resp.status == 303, (path, resp.status)
+
+    post('/accounts', {'name': 'Everyday', 'type': 'transaction', 'opening_balance': '4200'})
+    post('/budget', {'new_category': 'Groceries', 'amount': '600'})
+    post('/budget', {'new_category': 'Fuel', 'amount': '200'})
+    page.goto(f'{base}/budget')
+    cats = {
+        o.inner_text(): o.get_attribute('value')
+        for o in page.locator('#spend_category option').all()
+    }
+    today = ctx.clock.today()
+    for back, amount, line in (
+        (95, '182.40', 'Groceries'),
+        (60, '164.15', 'Groceries'),
+        (40, '71.30', 'Fuel'),
+        (25, '140.00', 'Groceries'),
+        (1, '68.90', 'Fuel'),
+    ):
+        day = today - timedelta(days=back)
+        post(
+            '/budget/spend',
+            {'category_id': cats[line], 'amount': amount, 'on': day.isoformat(), 'account_id': '0'},
+        )
+    post(
+        '/payslips',
+        {
+            'date': (today - timedelta(days=30)).isoformat(),
+            'gross': '5200',
+            'tax_withheld': '1100',
+            'net': '4100',
+        },
+    )
+
+    page.goto(f'{base}/budget/history')
+    assert page.locator('svg.bars rect').count() >= 4
+    assert page.locator('#by-line svg.spark').count() == 2
+    # From the first month with figures, at least six.
+    assert page.locator('.bar-labels span').count() == 6
+    assert page.evaluate(fits)
+    if shots:
+        page.locator('#in-out').screenshot(path=f'{shots}/history.png')
+
+    # Hidden: every figure wrapped and blurred, the switch pressed.
+    page.goto(f'{base}/')
+    assert page.locator('.amt').count() > 3
+    page.click('.topbar .amounts-btn')
+    page.wait_for_selector('html.hide-amounts')
+    assert page.get_attribute('.topbar .amounts-btn', 'aria-pressed') == 'true'
+    blur = page.eval_on_selector('.stat .value .amt', 'e => getComputedStyle(e).filter')
+    assert blur.startswith('blur('), blur
+    assert any(c['name'] == 'fiscus_hide_amounts' for c in context.cookies())
+    if shots:
+        page.screenshot(path=f'{shots}/hidden.png')
+    # Along to another screen and back in from the server: still hidden.
+    page.click('.bottom-nav a[href="/budget"]')
+    page.wait_for_selector('#lines')
+    page.wait_for_selector('#lines .amt', state='attached')
+    assert page.evaluate("document.documentElement.classList.contains('hide-amounts')")
+    page.reload()
+    assert page.evaluate("document.documentElement.classList.contains('hide-amounts')")
+    assert page.get_attribute('.topbar .amounts-btn', 'aria-pressed') == 'true'
+    # Shown again.
+    page.click('.topbar .amounts-btn')
+    page.wait_for_selector('html:not(.hide-amounts)', state='attached')
+    assert not any(c['name'] == 'fiscus_hide_amounts' for c in context.cookies())
+    # Once it has faded back in; polled from here, as the CSP refuses
+    # wait_for_function's eval.
+    filt = "getComputedStyle(document.querySelector('#lines .amt')).filter"
+    for _ in range(30):
+        if page.evaluate(filt) == 'none':
+            break
+        page.wait_for_timeout(50)
+    assert page.evaluate(filt) == 'none'
+    assert page.evaluate(fits)
     assert errors == [], errors
     context.close()

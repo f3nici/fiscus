@@ -88,6 +88,12 @@ def list_bills(
             'overdue': overdue,
             'monthly': monthly,
             'monthly_total': sum(monthly[b.id] for b in found if b.active),
+            # Exactly, not twelve rounded months: 52 of a weekly bill (D82).
+            'yearly_total': sum(
+                b.amount_cents * recurrence.PER_YEAR[b.frequency]
+                for b in found
+                if b.active and b.frequency != 'one_off'
+            ),
             'cats': cats,
             'category': cats.get(category),
             'freq': FREQ_LABELS,

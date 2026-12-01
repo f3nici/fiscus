@@ -5,7 +5,7 @@
   <div class="page-head">
     <div>
       <h1>Bills{% if category %}: {{ category }}{% endif %}</h1>
-      <span class="muted text-sm">They come to <strong class="num">{{ monthly_total | money }}</strong> a month{% if category %} · <a href="/bills">All bills</a>{% endif %}</span>
+      <span class="muted text-sm">They come to <strong class="num">{{ monthly_total | money }}</strong> a month, <strong class="num">{{ yearly_total | money }}</strong> a year{% if category %} · <a href="/bills">All bills</a>{% endif %}</span>
     </div>
     <div class="row">
       <a class="btn" href="/bills/import">Import</a>

@@ -12,6 +12,7 @@
       <a class="btn btn-sm btn-nav" href="/budget?month={{ prev.strftime('%Y-%m') }}" aria-label="Previous budget month">{{ icon('left') }}</a>
       <strong class="num">{{ start | d('dm') }} to {{ end | d }}</strong>
       <a class="btn btn-sm btn-nav" href="/budget?month={{ next.strftime('%Y-%m') }}" aria-label="Next budget month">{{ icon('right') }}</a>
+      <a class="btn btn-sm" href="/budget/history">History</a>
       <a class="btn btn-sm" href="#import" hx-boost="false">Import spreadsheet</a>
     </div>
   </div>
@@ -35,7 +36,7 @@
     <div class="stat">
       <div class="label">Spent so far</div>
       <div class="value {{ 'neg' if summary.over else '' }}">{{ summary.spent_cents | money }}</div>
-      <span class="text-sm muted">{% if summary.over %}<span class="neg">{{ summary.over_cents | money }} over in all, across {{ summary.over }} categor{{ 'y' if summary.over == 1 else 'ies' }}</span>{% else %}nothing over{% endif %}</span>
+      <span class="text-sm muted">{% if summary.over %}<span class="neg">{{ summary.over_cents | money }} over in all, across {{ summary.over }} categor{{ 'y' if summary.over == 1 else 'ies' }}</span>{% else %}nothing over{% endif %}{% if pace %}<br><a href="/budget/history#pace">{% if pace.state == 'same' %}Day-to-day spending the same as by this day last month{% else %}Day-to-day spending {{ pace.diff_cents | abs | money }} {{ pace.state }} than by this day last month{% endif %}</a>{% endif %}</span>
     </div>
     <div class="stat">
       <div class="label">Still to spend</div>

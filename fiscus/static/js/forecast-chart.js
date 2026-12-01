@@ -19,6 +19,8 @@
 
   function money(v) {
     if (v == null) return '';
+    // Hide amounts (D80): the axis and legend keep their places, not figures.
+    if (document.documentElement.classList.contains('hide-amounts')) return '$•••';
     const neg = v < 0;
     const s = Math.abs(v / 100).toLocaleString('en-AU', { maximumFractionDigits: 0 });
     return (neg ? '-$' : '$') + s;
@@ -214,15 +216,17 @@
     bind(document);
     if (window.htmx) window.htmx.onLoad((el) => bind(el));
     // The colours come from the page's tokens, which change with the device's
-    // light or dark; draw again in the new ones.
-    const scheme = window.matchMedia('(prefers-color-scheme: dark)');
-    scheme.addEventListener('change', () => {
+    // light or dark; draw again in the new ones. Hiding or showing amounts
+    // draws again too, for the figures on the axis.
+    const redraw = () => {
       sweep();
       Array.from(drawn.entries()).forEach(([el, entry]) => {
         forget(el);
         delete el.dataset.drawn;
         draw(el, entry.lines);
       });
-    });
+    };
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw);
+    document.addEventListener('fiscus:amounts', redraw);
   });
 })();
