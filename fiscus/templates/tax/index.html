@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import estimate, icon %}
+{% from "_macros.html" import estimate, icon, help %}
 {% block title %}Tax{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -8,8 +8,7 @@
   </div>
   {% if v.missing %}
     <div class="card alert-warn" id="missing-payslips">
-      <h2>{{ v.missing | length }} payday{{ '' if v.missing | length == 1 else 's' }} without a payslip</h2>
-      <p>No payslip records these paydays, so their pay is not in the figures below. A payslip saved as a one-off counts as extra income: open it on the <a href="/pay">Pay</a> page and choose its payday instead.</p>
+      <h2>{{ v.missing | length }} payday{{ '' if v.missing | length == 1 else 's' }} without a payslip{% call help('missing', 'About paydays without a payslip') %}No payslip records these paydays, so their pay is not in the figures below. A payslip saved as a one-off counts as extra income: open it on the <a href="/pay">Pay</a> page and choose its payday instead.{% endcall %}</h2>
       <ul class="list">
         {% for o in v.missing | reverse %}
           <li><span class="grow">{{ o.name }} <span class="muted text-sm">{{ o.payday | d }}</span></span><a class="btn btn-sm" href="/pay?payday={{ o.key }}">Add payslip</a></li>
@@ -28,8 +27,7 @@
   </div>
 
   <div class="card mt" id="bas">
-    <h2>Tax paid with your BAS</h2>
-    <p class="muted text-sm">The PAYG instalment on each BAS: income tax for the year, paid ahead, so it comes off what you owe. It counts in the financial year of the quarter it is for, so April to June, paid in July, counts in the year before. Leave out any GST.</p>
+    <h2>Tax paid with your BAS{% call help('bas', 'About BAS payments') %}The PAYG instalment on each BAS: income tax for the year, paid ahead, so it comes off what you owe. It counts in the financial year of the quarter it is for, so April to June, paid in July, counts in the year before. Leave out any GST.{% endcall %}</h2>
     <ul class="list">
       {% for p, source, fy in payments %}
         <li>
@@ -49,7 +47,7 @@
       {% endfor %}
     </ul>
     {% set e = editing %}
-    <h3 class="mt">{{ 'Change the payment for ' ~ quarter_label(e.quarter) if e else 'Add a BAS payment' }}</h3>
+    <h3 class="mt">{{ 'Change the payment for ' ~ quarter_label(e.quarter) if e else 'Add a BAS payment' }}{% call help('bas-from', 'About where it is paid from') %}Out of your tax goal, it is taken out of the goal and comes off its account, so what you have set aside and what you owe both drop. From an account, it comes off that account until you next type its balance in.{% endcall %}</h3>
     <form method="post" action="{{ '/tax/payments/' ~ e.id if e else '/tax/payments' }}" id="bas-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="form-grid">
@@ -66,7 +64,6 @@
           </select>
         </div>
       </div>
-      <p class="muted text-xs">Out of your tax goal, it is taken out of the goal and comes off its account, so what you have set aside and what you owe both drop. From an account, it comes off that account until you next type its balance in.</p>
       <div class="row">
         <button class="btn btn-primary" type="submit">{{ 'Save' if e else 'Add payment' }}</button>
         {% if e %}<a class="btn" href="/tax#bas">Cancel</a>{% endif %}
@@ -76,10 +73,9 @@
 
   <form class="card mt row" method="post" action="/tax/deductions">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <label class="label grow" for="deductions">Total deductions for {{ v.year.label }}</label>
+    <span class="label grow"><label for="deductions">Total deductions for {{ v.year.label }}</label>{% call help('deductions', 'About deductions') %}Everything you expect to claim this financial year. It comes off the year's taxable income; update it as you go.{% endcall %}</span>
     <input class="input" id="deductions" name="amount" inputmode="decimal" value="{{ v.projected.deductions_cents | money_plain if v.projected.deductions_cents else '' }}" placeholder="0.00">
     <button class="btn" type="submit">Save</button>
-    <p class="muted text-xs w-full">Everything you expect to claim this financial year. It comes off the year's taxable income; update it as you go.</p>
   </form>
 
   {% macro col(p) %}
@@ -98,14 +94,12 @@
 
   <div class="grid grid-2 mt">
     <div class="card">
-      <h2>Year to date {{ estimate() }}</h2>
+      <h2>Year to date {{ estimate() }}{% call help('ytd', 'About year to date') %}Your income so far, with its share of the year's deductions and tax. Tax worked on the income so far alone would give it the whole year's tax-free threshold and look like a refund.{% endcall %}</h2>
       {{ col(v.ytd) }}
-      <p class="muted text-xs mt">Your income so far, with its share of the year's deductions and tax. Tax worked on the income so far alone would give it the whole year's tax-free threshold and look like a refund.</p>
     </div>
     <div class="card">
-      <h2>Projected to 30 June {{ estimate() }}</h2>
+      <h2>Projected to 30 June {{ estimate() }}{% call help('projected', 'About the projection') %}Income projects your pay schedules to 30 June, with gross and tax from the schedule, else from that job's own payslips.{% endcall %}</h2>
       {{ col(v.projected) }}
-      <p class="muted text-xs mt">Income projects your pay schedules to 30 June, with gross and tax from the schedule, else from that job's own payslips.</p>
       {% if v.untaxed %}<p class="text-xs mt">{{ v.untaxed | join(', ') }} {{ 'has' if v.untaxed | length == 1 else 'have' }} no gross or tax figures and no payslips yet, so {{ 'its' if v.untaxed | length == 1 else 'their' }} pay counts as having no tax taken out. The tax on it is in what to set aside.</p>{% endif %}
     </div>
   </div>

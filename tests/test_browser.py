@@ -34,6 +34,12 @@ pytestmark = pytest.mark.browser
 playwright_api = pytest.importorskip('playwright.sync_api')
 
 
+def unfold(page: Any, fold: str) -> None:
+    """Open a section folded at the foot of a screen (D83), as a tap on its
+    heading does, whether or not it is open already."""
+    page.evaluate(f"document.getElementById('{fold}').open = true")
+
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(('127.0.0.1', 0))
@@ -185,6 +191,7 @@ def test_passkey_signup_browse_and_offline(server: tuple[str, Any], browser: Any
 
     # The weekly routine: a budget line, money taken off it, balances typed in.
     page.goto(f'{base}/budget')
+    unfold(page, 'add-line-fold')
     page.fill('#new_category', 'Fuel')
     page.fill('#add_amount', '200')
     page.click('form:has(#add_amount) button[type=submit]')
@@ -203,12 +210,14 @@ def test_passkey_signup_browse_and_offline(server: tuple[str, Any], browser: Any
     assert '· Everyday' in (page.text_content('[id^="spent-"]') or '')
     assert 'Taken off this budget month' not in page.content()
     # Something paid once a year is saved up a month at a time.
+    unfold(page, 'add-line-fold')
     page.fill('#new_category', 'Car rego')
     page.fill('#add_amount', '900')
     page.select_option('#add_cycle', '12')
     page.click('form:has(#add_amount) button[type=submit]')
     page.wait_for_selector('text=Saving up $900.00 every year')
     # Importing: the amount is per How often, and changing it keeps the yearly cost.
+    unfold(page, 'import-fold')
     page.set_input_files(
         'input[name=file]',
         files=[{'name': 'b.csv', 'mimeType': 'text/csv', 'buffer': template_csv().encode()}],
@@ -276,6 +285,7 @@ def test_passkey_signup_browse_and_offline(server: tuple[str, Any], browser: Any
     # Listed in the line's Edit panel, which is closed.
     page.wait_for_selector('main [id^="spent-"] li:has-text("Into Japan trip")', state='attached')
     # A group with a line in it, then the line moved up within the budget.
+    unfold(page, 'setup-fold')
     page.fill('#group_name', 'Bills')
     page.click('form[action="/budget/groups"] button[type=submit]')
     page.wait_for_selector('tr.group-head:has-text("Bills")')
@@ -284,11 +294,14 @@ def test_passkey_signup_browse_and_offline(server: tuple[str, Any], browser: Any
     row.locator('select[name=group_id]').select_option(label='Bills')
     row.locator('form[action="/budget"] button[type=submit]').click()
     page.wait_for_selector('tr.group-head:has-text("Bills") + tr:has-text("Car rego")')
+    unfold(page, 'setup-fold')
     page.fill('#group_name', 'Fun')
     page.click('form[action="/budget/groups"] button[type=submit]')
     page.wait_for_selector(
         'tbody:has(tr.group-head:has-text("Bills")) ~ tbody:has(tr.group-head:has-text("Fun"))'
     )
+    # On a phone the arrows are in a group's or line's panel (D83).
+    page.locator('tr.group-head:has-text("Fun") summary:has-text("Group")').click()
     page.click('button[aria-label="Move Fun up"]')
     page.wait_for_selector(
         'tbody:has(tr.group-head:has-text("Fun")) ~ tbody:has(tr.group-head:has-text("Bills"))'
@@ -299,6 +312,7 @@ def test_passkey_signup_browse_and_offline(server: tuple[str, Any], browser: Any
     assert page.locator('tr:has(.put-aside)').count() == 0
     page.click('button[aria-label="Show the lines in Bills"]')
     page.wait_for_selector('tr.group-head:has-text("Bills") + tr:has-text("Car rego")')
+    unfold(page, 'add-line-fold')
     page.fill('#new_category', 'Insurance')
     page.fill('#add_amount', '40')
     page.select_option('#add_group', label='Bills')
@@ -345,9 +359,11 @@ def test_passkey_signup_browse_and_offline(server: tuple[str, Any], browser: Any
     # Moving a line keeps it where it was too.
     # Up, so there is page above to scroll into; at the foot of the page a
     # line moved down can only go down.
+    row.locator('summary:has-text("Edit")').click()
     page.click('button[aria-label="Move Car registration down"]')
     page.wait_for_selector('tr:has-text("Insurance") + tr:has-text("Car registration")')
     before = settled(top_js)
+    row.locator('summary:has-text("Edit")').click()
     page.click('button[aria-label="Move Car registration up"]')
     page.wait_for_selector('tr:has-text("Car registration") + tr:has-text("Insurance")')
     stays(top_js, before)
@@ -780,7 +796,8 @@ def test_irregular_pay_on_a_phone(server: tuple[str, Any], browser: Any) -> None
     assert page.evaluate(fits)
 
     page.goto(f'{base}/budget')
-    page.wait_for_selector('text=Fenici Design: $1,500.00 in, a typical month is')
+    # What irregular pay gives the month is behind Expected to earn's question mark.
+    page.wait_for_selector('text=Fenici Design: $1,500.00 in, a typical month is', state='attached')
     assert page.evaluate(fits)
     if shots:
         page.screenshot(path=f'{shots}/budget.png')

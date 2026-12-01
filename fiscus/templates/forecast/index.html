@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, money_cell, estimate %}
+{% from "_macros.html" import icon, money_cell, estimate, help %}
 {% block title %}Forecast{% endblock %}
 {% block content %}
   <div class="page-head">
-    <h1>Forecast {{ estimate() }}</h1>
+    <h1>Forecast {{ estimate() }}{% call help('forecast', 'About the forecast') %}Forecasts project your current balances forward using your pay schedules, bills, loan repayments with offset interest, planned transfers and average spending. They are estimates, not financial advice.{% endcall %}</h1>
     <form class="row pick-form" method="get" action="/forecast">
       <select class="input w-auto" id="months" name="months" aria-label="How far ahead" data-autosubmit>
         {% for m in [1, 3, 6, 12, 18, 24] %}<option value="{{ m }}" {{ 'selected' if m == months else '' }}>{{ m }} month{{ '' if m == 1 else 's' }}</option>{% endfor %}
@@ -36,7 +36,7 @@
   <div class="card">
     <div class="chart" data-forecast-chart data-chart="{{ chart }}" data-threshold="{{ prefs.low_balance_cents }}"></div>
     {% set t = base.trend %}
-    <p class="text-xs muted mt-sm">The straight lines are trends. All accounts: {{ 'up' if t.per_month >= 0 else 'down' }} about {{ t.per_month | abs | money }} a month.{% if sc_result %}{% set st = sc_result.trend %} With "{{ sc_name }}": {{ 'up' if st.per_month >= 0 else 'down' }} about {{ st.per_month | abs | money }} a month.{% endif %}{% if free_on %} Free to spend is <a href="/budget">Free in accounts now</a> from the budget, day by day: your accounts less {% if goals_held %}the {{ goals_held | money }} your <a href="/goals">goals</a> keep aside and {% endif %}what is still budgeted for the rest of each budget month ({{ to_spend | money }} today). It steps down when a budget month starts.{% endif %} The dashed red line is your low-balance threshold, set in <a href="/settings">Settings</a>.</p>
+    <p class="text-sm muted mt-sm">All accounts: {{ 'up' if t.per_month >= 0 else 'down' }} about {{ t.per_month | abs | money }} a month.{% if sc_result %}{% set st = sc_result.trend %} With "{{ sc_name }}": {{ 'up' if st.per_month >= 0 else 'down' }} about {{ st.per_month | abs | money }} a month.{% endif %}{% call help('chart', 'About the chart') %}The straight lines are trends.{% if free_on %} Free to spend is <a href="/budget">Free in accounts now</a> from the budget, day by day: your accounts less {% if goals_held %}the {{ goals_held | money }} your <a href="/goals">goals</a> keep aside and {% endif %}what is still budgeted for the rest of each budget month ({{ to_spend | money }} today). It steps down when a budget month starts.{% endif %} The dashed red line is your low-balance threshold, set in <a href="/settings">Settings</a>.{% endcall %}</p>
   </div>
 
   <div class="card mt" id="month-end">
@@ -61,8 +61,7 @@
 
   <div class="grid grid-2 mt">
     <div class="card">
-      <h2>Day-to-day spending assumed</h2>
-      <p class="muted text-sm">Your average over the last 3 months, excluding bills (which are forecast from their schedule). Tick "use in forecast" on a <a href="/budget">budget</a> line to use that amount instead.</p>
+      <h2>Day-to-day spending assumed{% call help('assumed', 'About spending assumed') %}Your average over the last 3 months, excluding bills (which are forecast from their schedule). Tick "use in forecast" on a <a href="/budget">budget</a> line to use that amount instead.{% endcall %}</h2>
       <ul class="list">
         {% for e in estimates %}
           <li><span>{{ e.name }} <span class="pill">{{ 'budget' if e.source == 'budget' else '3-month average' }}</span></span>{{ money_cell(e.monthly_cents) }}</li>
@@ -74,8 +73,7 @@
     </div>
 
     <div class="card">
-      <h2>Planned transfers</h2>
-      <p class="muted text-sm">Regular moves between your own accounts, such as setting money aside for tax.</p>
+      <h2>Planned transfers{% call help('transfers', 'About planned transfers') %}Regular moves between your own accounts, such as setting money aside for tax.{% endcall %}</h2>
       <ul class="list">
         {% for t in transfers %}
           <li>
@@ -109,5 +107,4 @@
       {% endif %}
     </div>
   </div>
-  <p class="muted text-xs mt">Forecasts project your current balances forward using your pay schedules, bills, loan repayments with offset interest, planned transfers and average spending. They are estimates, not financial advice.</p>
 {% endblock %}

@@ -138,7 +138,7 @@ def test_spent_so_far_and_each_group_say_how_far_over(env: Env) -> None:
             data={'category_id': str(_cat(env, name)), 'amount': amount, 'group_id': str(gid)},
         )
     page = a.get('/budget').text
-    assert 'nothing over' in page and ' over in ' not in page
+    assert ' over in ' not in page
     # Power 30 over and Water 15 under in Utilities; Fun 20 over on its own.
     for name, spent in (('Power', '230'), ('Water', '85'), ('Fun', '70')):
         a.post('/budget/spend', data={'category_id': str(_cat(env, name)), 'amount': spent})

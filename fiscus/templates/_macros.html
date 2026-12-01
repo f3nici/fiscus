@@ -73,3 +73,15 @@
     {% endfor %}
   </select>
 {%- endmacro %}
+
+{# What only explains a figure or a form sits behind a question mark (D83).
+   The popover API opens it without a script; `id` is unique on the page. #}
+{% macro help(id, label='What this means') -%}
+  <button class="help-btn" type="button" popovertarget="help-{{ id }}" aria-label="{{ label }}">?</button><span class="help-pop" id="help-{{ id }}" popover>{{ caller() }}</span>
+{%- endmacro %}
+
+{# The figure that answers a screen: whole dollars large, the cents smaller. #}
+{% macro figure(cents) -%}
+  {%- set s = cents | money -%}
+  <span class="figure">{{ s[:-3] }}<span class="cents">{{ s[-3:] }}</span></span>
+{%- endmacro %}

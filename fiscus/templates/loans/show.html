@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, estimate %}
+{% from "_macros.html" import icon, estimate, help %}
 {% block title %}{{ loan.name }}{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -24,8 +24,7 @@
   </div>
 
   <div class="card mt">
-    <h2>Over the life of the loan {{ estimate() }}</h2>
-    <p class="muted text-sm">Assumes today's rate and today's offset balance stay as they are.</p>
+    <h2>Over the life of the loan {{ estimate() }}{% call help('life', 'About the life of the loan') %}Assumes today's rate and today's offset balance stay as they are.{% endcall %}</h2>
     <div class="table-wrap">
       <table class="stack-table">
         <thead><tr><th></th><th>Paid off</th><th class="num">Interest from today</th></tr></thead>

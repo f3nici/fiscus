@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import help %}
 {% block title %}{{ 'Edit bill' if bill else 'New bill' }}{% endblock %}
 {% block content %}
   {% set v = values %}
@@ -30,8 +31,7 @@
     </div>
 
     {% set varies = ('varies' in v) if v else (bill.varies if bill else false) %}
-    <label class="check mt"><input type="checkbox" name="varies" {{ 'checked' if varies else '' }}> The amount varies (power, water, gas)</label>
-    <p class="muted text-xs">Marking it paid then asks what it came to, and its amount becomes the average of the last 3 paid, which the budget and forecast expect. An amount typed here is used until the next is paid.</p>
+    <div class="row mt"><label class="check mb-0"><input type="checkbox" name="varies" {{ 'checked' if varies else '' }}> The amount varies (power, water, gas)</label>{% call help('varies', 'About bills that vary') %}Marking it paid then asks what it came to, and its amount becomes the average of the last 3 paid, which the budget and forecast expect. An amount typed here is used until the next is paid.{% endcall %}</div>
     {% if bill %}<label class="check mt"><input type="checkbox" name="active" {{ 'checked' if bill.active else '' }}> Active</label>{% endif %}
     <div class="row mt">
       <button class="btn btn-primary" type="submit">Save</button>

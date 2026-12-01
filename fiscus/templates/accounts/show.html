@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import money_cell %}
+{% from "_macros.html" import money_cell, help %}
 {% block title %}{{ account.name }}{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -19,18 +19,16 @@
     </div>
     <form class="card" method="post" action="/accounts/{{ account.id }}/balance">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <label class="label" for="balance">What it is at today</label>
+      <span class="label"><label for="balance">What it is at today</label>{% call help('balance', 'About the balance') %}From your banking app. Credit cards owing money are negative.{% endcall %}</span>
       <div class="row">
         <input class="input grow" id="balance" name="balance" inputmode="decimal" value="{{ balance | money_plain }}" required>
         <button class="btn btn-primary" type="submit">Update</button>
       </div>
-      <p class="muted text-xs mt-sm">Credit cards owing money are negative.</p>
     </form>
   </div>
   {% if moves %}
     <div class="card mt">
-      <h2>Since {{ account.balance_updated_on | d }}</h2>
-      <p class="muted text-sm">Bills and loan repayments marked paid, payslips, spending taken off the budget and money taken out of goals since you typed the balance in have moved it. Typing it in again starts afresh from what the bank shows.</p>
+      <h2>Since {{ account.balance_updated_on | d }}{% call help('since', 'About what moved it') %}Bills and loan repayments marked paid, payslips, spending taken off the budget and money taken out of goals since you typed the balance in have moved it. Typing it in again starts afresh from what the bank shows.{% endcall %}</h2>
       <ul class="list">
         {% for t in moves %}
           <li>

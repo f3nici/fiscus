@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon %}
+{% from "_macros.html" import icon, help %}
 {% block title %}Pay and payslips{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -10,8 +10,7 @@
   </div>
   {% if to_put_in %}
     <div class="card mb" id="put-in">
-      <h2>Payslips to put in</h2>
-      <p class="muted text-sm">Paid in the last eight weeks with no payslip yet. Add it, or read its PDF, and its figures replace the expected pay. If nothing was paid that day, say so.</p>
+      <h2>Payslips to put in{% call help('put-in', 'About payslips to put in') %}Paid in the last eight weeks with no payslip yet. Add it, or read its PDF, and its figures replace the expected pay. If nothing was paid that day, say so.{% endcall %}</h2>
       <ul class="list">
         {% for o in to_put_in %}
           <li>
@@ -79,12 +78,13 @@
         </details>
       {% endif %}
       {% set e = edit %}
-      <h3 class="mt">{{ 'Edit ' ~ e.name if e else 'Add a pay schedule' }}</h3>
+      <details class="fold mt" id="schedule-fold" {{ 'open' if e or not schedules else '' }}>
+      <summary>{{ 'Edit ' ~ e.name if e else 'Add a pay schedule' }}</summary>
       <form method="post" action="{{ '/pay/schedules/' ~ e.id if e else '/pay/schedules' }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <div class="form-grid">
           <div class="field"><label class="label" for="ps-name">Name</label><input class="input" id="ps-name" name="name" required maxlength="80" value="{{ e.name if e else 'Salary' }}"></div>
-          <div class="field"><label class="label" for="ps-freq">How often</label>
+          <div class="field"><span class="label"><label for="ps-freq">How often</label>{% call help('schedule', 'About pay schedules') %}Gross and tax are for the tax estimate. Left blank, it uses this job's payslips once there are some, and until then counts the pay as having no tax taken out, as for contract work.<span class="p">Irregular is for pay with no set days, such as pay from your own business. Put in each payment as it comes. The budget, forecast and tax estimate expect a typical month: the average of the last year, or what you put here until it has paid anything.</span><span class="p">Pay that varies, or irregular pay, can expect what it paid the same month last year instead, from its payslips, so a quiet January or a busy December shows as one. A payday with no payslip counts as nothing paid, and a month from before its first payslip expects the average.</span>{% endcall %}</span>
             <select class="input" id="ps-freq" name="frequency">{% for f in freqs %}<option value="{{ f }}" {{ 'selected' if (e and e.frequency == f) or (not e and f == 'fortnightly') else '' }}>{{ 'Irregular (whenever it comes)' if f == 'irregular' else f | capitalize }}</option>{% endfor %}</select>
           </div>
           <div class="field"><label class="label" for="ps-anchor">A payday (irregular: when it started)</label><input class="input" type="date" id="ps-anchor" name="anchor_date" required value="{{ e.anchor_date.isoformat() if e else today.isoformat() }}"></div>
@@ -97,9 +97,6 @@
           <div class="field"><label class="label" for="ps-end">Ends (optional)</label><input class="input" type="date" id="ps-end" name="end_date" value="{{ e.end_date.isoformat() if e and e.end_date else '' }}"></div>
           <label class="check full"><input type="checkbox" name="varies" {{ 'checked' if e and e.varies else '' }}> The amount varies (casual or shift work)</label>
           <label class="check full"><input type="checkbox" name="seasonal" {{ 'checked' if e and e.seasonal else '' }}> Expect what it paid the same month last year, not the average</label>
-          <p class="muted text-xs full">Gross and tax are for the tax estimate. Left blank, it uses this job's payslips once there are some, and until then counts the pay as having no tax taken out, as for contract work.</p>
-          <p class="muted text-xs full">Irregular is for pay with no set days, such as pay from your own business. Put in each payment as it comes. The budget, forecast and tax estimate expect a typical month: the average of the last year, or what you put here until it has paid anything.</p>
-          <p class="muted text-xs full">Pay that varies, or irregular pay, can expect what it paid the same month last year instead, from its payslips, so a quiet January or a busy December shows as one. A payday with no payslip counts as nothing paid, and a month from before its first payslip expects the average.</p>
         </div>
         <div class="row">
           <button class="btn btn-primary" type="submit">Save</button>
@@ -112,6 +109,7 @@
           <button class="btn btn-danger btn-sm" type="submit">Delete schedule</button>
         </form>
       {% endif %}
+      </details>
     </div>
 
     <div class="card">
@@ -122,13 +120,12 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         {% if putting_in %}<input type="hidden" name="payday" value="{{ f.payday }}">{% endif %}
         <div class="field">
-          <label class="label" for="slip-file">Fill in from payslip PDFs</label>
+          <span class="label"><label for="slip-file">Fill in from payslip PDFs</label>{% call help('pdf', 'About reading payslips') %}One PDF fills in the form below. Several (up to 40, such as a year of payslips) open a list to check, each matched to its payday. Files are not kept. A scanned payslip has no text to read.{% endcall %}</span>
           <input class="input" type="file" id="slip-file" name="file" accept=".pdf,application/pdf" multiple required>
-          <small>One PDF fills in the form below. Several (up to 40, such as a year of payslips) open a list to check, each matched to its payday. Files are not kept. A scanned payslip has no text to read.</small>
         </div>
         <button class="btn" type="submit">Read payslips</button>
       </form>
-      <h3 class="mt" id="slip-heading">{{ 'Edit payslip' if slip else ('Payslip for ' ~ chosen.get(f.payday, 'your pay') if putting_in else 'Add a payslip or one-off payment') }}</h3>
+      <h3 class="mt"><span id="slip-heading">{{ 'Edit payslip' if slip else ('Payslip for ' ~ chosen.get(f.payday, 'your pay') if putting_in else 'Add a payslip or one-off payment') }}</span>{% call help('slip', 'About payslips') %}A payslip for a payday replaces that payday's expected pay. A one-off, such as a bonus or back pay, is extra; date it when it will be paid and, if that is after today, it goes into your forecast, calendar and tax estimate. A payment of irregular pay can leave gross and tax blank: nothing withheld, and gross the same as net.{% endcall %}</h3>
       <form method="post" action="{{ '/payslips/' ~ slip.id if slip else '/payslips' }}" id="slip-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         {% if f.error %}<div class="alert alert-error" id="slip-error">{{ f.error }}</div>{% endif %}
@@ -152,7 +149,6 @@
             {{ payday_select('slip-payday', options, f.payday, schedules, irregular=irregular) }}
           </div>
         </div>
-        <p class="muted text-xs">A payslip for a payday replaces that payday's expected pay. A one-off, such as a bonus or back pay, is extra; date it when it will be paid and, if that is after today, it goes into your forecast, calendar and tax estimate. A payment of irregular pay can leave gross and tax blank: nothing withheld, and gross the same as net.</p>
         <div class="row">
           <button class="btn btn-primary" type="submit">{{ 'Save payslip' if slip else 'Add payslip' }}</button>
           {% if slip or putting_in %}<a class="btn" href="/pay">Cancel</a>{% endif %}

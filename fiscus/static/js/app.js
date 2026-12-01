@@ -34,7 +34,7 @@
   // blurs them all (D80). The choice is kept for the device in a cookie the
   // server reads, so a page comes already hidden. Charts mask their own.
   const MONEY = /[-+]?\$\d[\d,]*(?:\.\d+)?(?:[km](?![a-z]))?/g;
-  const KEEP = 'script, style, textarea, option, title, svg, .amt, .uplot';
+  const KEEP = 'script, style, textarea, option, title, svg, .amt, .uplot, .figure';
   function wrapAmounts(root) {
     const base = root && root.nodeType === 1 ? root : document.body;
     if (!base) return;
@@ -410,8 +410,13 @@
   document.addEventListener('htmx:beforeRequest', (e) => {
     const elt = e.detail.elt;
     if (!elt || elt.tagName !== 'FORM' || (elt.getAttribute('method') || '').toLowerCase() !== 'post') return;
+    // Where each thing was, and whether any of it was on screen: a line with
+    // its Edit panel open can be taller than a phone's screen (D83).
     const tops = {};
-    document.querySelectorAll('main [id]').forEach((el) => { tops[el.id] = el.getBoundingClientRect().top; });
+    document.querySelectorAll('main [id]').forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.height && r.bottom > 0 && r.top < window.innerHeight) tops[el.id] = r.top;
+    });
     place = { tops };
   });
   document.addEventListener('htmx:afterSettle', () => {
@@ -424,10 +429,29 @@
       const el = id && document.getElementById(id);
       if (!el || !(id in tops)) return;
       const was = tops[id];
-      if (was < 0 || was > window.innerHeight) return;
       window.scrollBy({ top: el.getBoundingClientRect().top - was, behavior: 'instant' });
     }, 0);
   });
+
+  // ------------------------------------------------- open what a link is to
+  // A part of the page folded away (D83) opens when a link, or a save coming
+  // back, goes to something inside it.
+  function unfold() {
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    const el = id && document.getElementById(id);
+    if (!el) return;
+    let shut = false;
+    for (let d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) {
+      if (!d.open) {
+        d.open = true;
+        shut = true;
+      }
+    }
+    if (shut) el.scrollIntoView({ block: 'start' });
+  }
+  window.addEventListener('hashchange', unfold);
+  document.addEventListener('DOMContentLoaded', unfold);
+  document.addEventListener('htmx:afterSettle', () => setTimeout(unfold, 0));
 
   // ------------------------------------------------------------ copy links
   document.addEventListener('click', (e) => {

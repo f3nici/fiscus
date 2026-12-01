@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, estimate %}
+{% from "_macros.html" import icon, estimate, help %}
 {% block title %}{{ goal.name }}{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -55,7 +55,7 @@
   {% if not goal.archived %}
     <form class="card mt" method="post" action="/goals/{{ goal.id }}/move">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <h2>Put money in or take it out</h2>
+      <h2>Put money in or take it out{% call help('move', 'About putting in and taking out') %}Putting money in marks it as set aside inside {{ account.name if account else 'your accounts' }}; it does not move between accounts. Taking it out is spending it (flights, say): it comes off {{ account.name if account else 'your spending account' }} too, until you next type that balance in. To free money without spending it, change Holds now below.{% endcall %}</h2>
       <div class="form-grid">
         <div class="field">
           <label class="label" for="move_direction">Direction</label>
@@ -90,7 +90,6 @@
         </div>
       {% endif %}
       <button class="btn btn-primary" type="submit">Save</button>
-      <p class="muted text-xs mt">Putting money in marks it as set aside inside {{ account.name if account else 'your accounts' }}; it does not move between accounts. Taking it out is spending it (flights, say): it comes off {{ account.name if account else 'your spending account' }} too, until you next type that balance in. To free money without spending it, change Holds now below.</p>
     </form>
   {% endif %}
 
