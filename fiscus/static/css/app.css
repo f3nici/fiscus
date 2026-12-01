@@ -722,7 +722,7 @@ tbody.group tr:not(.group-head) > td:first-child { padding-left: 12px; }
   .budget-table tr > [colspan] { grid-column: 1 / -1; }
   .budget-table .cell-actions > .order-btns { display: none; }
   .budget-table tr:has(> .cell-actions details[open]) > .cell-actions { grid-column: 1 / -1; grid-row: 3; flex-wrap: wrap; justify-content: flex-start; margin-top: 0; }
-  .budget-table tr:has(> .cell-actions details[open]) > .cell-actions > .order-btns { display: inline-flex; order: 2; }
+  .budget-table tr:has(> .cell-actions details[open]) > .cell-actions > .order-btns { display: inline-flex; order: -1; }
   .order-btns { margin-bottom: 0; }
   .order-btns .btn { width: 40px; min-width: 40px; min-height: 40px; }
 }

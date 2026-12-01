@@ -362,9 +362,11 @@ def test_passkey_signup_browse_and_offline(server: tuple[str, Any], browser: Any
     row.locator('summary:has-text("Edit")').click()
     page.click('button[aria-label="Move Car registration down"]')
     page.wait_for_selector('tr:has-text("Insurance") + tr:has-text("Car registration")')
-    before = settled(top_js)
     row.locator('summary:has-text("Edit")').click()
-    page.click('button[aria-label="Move Car registration up"]')
+    up = page.locator('button[aria-label="Move Car registration up"]')
+    up.scroll_into_view_if_needed()
+    before = settled(top_js)
+    up.click()
     page.wait_for_selector('tr:has-text("Car registration") + tr:has-text("Insurance")')
     stays(top_js, before)
     # An entry taken off the wrong line opens in its line's panel to be moved
