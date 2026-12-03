@@ -896,6 +896,11 @@ def test_bas_payment_on_a_phone(server: tuple[str, Any], browser: Any) -> None:
 
     page.goto(f'{base}/tax')
     page.click('button[data-open="bas-sheet"]')
+    # How paying from the bucket works sits behind the question mark (D83).
+    page.tap('button[popovertarget="help-bas-from"]')
+    page.locator('#help-bas-from').wait_for(state='visible')
+    page.keyboard.press('Escape')
+    page.locator('#help-bas-from').wait_for(state='hidden')
     page.fill('#bas-amount', '850')
     page.click('#bas-form button[type=submit]')
     page.wait_for_selector('[data-flash]:has-text("$850.00 paid with your BAS")', state='attached')
@@ -905,6 +910,68 @@ def test_bas_payment_on_a_phone(server: tuple[str, Any], browser: Any) -> None:
         page.locator('#bas').screenshot(path=f'{shots}/bas.png')
     page.goto(f'{base}/buckets')
     assert '$1,650.00' in page.content()
+    assert errors == [], errors
+    context.close()
+
+
+def test_buckets_on_a_phone(server: tuple[str, Any], browser: Any) -> None:
+    """Links from before buckets (D86) open their sheets, the notes sit
+    behind question marks, and an Edit form left open across another move
+    does not undo it."""
+    base, ctx = server
+    with ctx.sessions() as db:
+        alex = create_user(db, ctx.clock, 'alex', 'Alex', is_admin=True)
+        token = auth_service.start_session(
+            db, ctx.settings, ctx.clock, alex, 'test', '127.0.0.1', 'pytest'
+        )
+        db.commit()
+    context = browser.new_context(
+        viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True
+    )
+    context.add_cookies([{'name': ctx.settings.session_cookie, 'value': token, 'url': base}])
+    page = context.new_page()
+    errors: list[str] = []
+    page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+    page.on('pageerror', lambda e: errors.append(str(e)))
+
+    page.goto(f'{base}/buckets#new-goal')
+    page.wait_for_selector('#new-bucket', state='visible')
+    page.tap('button[popovertarget="help-bucket-target"]')
+    note = page.locator('#help-bucket-target')
+    note.wait_for(state='visible')
+    box = note.bounding_box()
+    assert box is not None and box['x'] >= 0 and box['x'] + box['width'] <= 390
+    page.keyboard.press('Escape')
+    note.wait_for(state='hidden')
+
+    csrf = next(c['value'] for c in context.cookies() if c['name'] == ctx.settings.csrf_cookie)
+
+    def post(path: str, form: dict[str, str]) -> str:
+        resp = page.request.post(
+            f'{base}{path}', form=form, headers={'X-CSRF-Token': csrf}, max_redirects=0
+        )
+        assert resp.status == 303, (path, resp.status)
+        return str(resp.headers['location'])
+
+    trip = post('/buckets', {'name': 'Trip', 'saved': '300'})
+    page.goto(f'{base}{trip}#goal-edit')
+    page.wait_for_selector('#bucket-edit', state='visible')
+    # $100 more goes in from another tab; this form still shows $300.
+    post(f'{trip}/move', {'amount': '100'})
+    page.fill('#bucket-edit #name', 'Japan trip')
+    page.click('#bucket-edit button[type=submit]')
+    page.wait_for_selector('[data-flash]:has-text("Japan trip saved")', state='attached')
+    assert '$400.00' in page.locator('.kpis').inner_text()
+
+    page.click('button[data-open="move-sheet"]')
+    page.tap('button[popovertarget="help-move"]')
+    page.locator('#help-move').wait_for(state='visible')
+    assert 'nothing moves between accounts' in page.locator('#help-move').inner_text()
+    if shots := os.environ.get('FISCUS_SHOTS'):
+        page.keyboard.press('Escape')
+        page.locator('#help-move').wait_for(state='hidden')
+        page.wait_for_timeout(300)
+        page.screenshot(path=f'{shots}/bucket-move.png')
     assert errors == [], errors
     context.close()
 
