@@ -57,6 +57,23 @@ def held(
     return {gid: int(total) for gid, total in db.execute(q)}
 
 
+def spare(db: Session, user: User, goal: Goal, day: date) -> int:
+    """What a goal can give out on `day`: the least it holds that day or any
+    day after, so money put in later is not there yet and money taken out
+    later stays spoken for."""
+    total = least = held(db, user, as_of=day).get(goal.id, 0)
+    later = (
+        select(func.sum(GoalMove.amount_cents))
+        .where(GoalMove.user_id == user.id, GoalMove.goal_id == goal.id, GoalMove.date > day)
+        .group_by(GoalMove.date)
+        .order_by(GoalMove.date)
+    )
+    for (cents,) in db.execute(later):
+        total += int(cents)
+        least = min(least, total)
+    return least
+
+
 def move(
     db: Session, clock: Clock, user: User, goal: Goal, cents: int, day: date, note: str = ''
 ) -> GoalMove:

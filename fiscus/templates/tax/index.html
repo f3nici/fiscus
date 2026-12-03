@@ -57,7 +57,7 @@
           <select class="input" id="bas-quarter" name="quarter">{% for q in quarters %}<option value="{{ q.isoformat() }}" {{ 'selected' if q == default_quarter else '' }}>{{ quarter_label(q) }}</option>{% endfor %}</select>
         </div>
         <div class="field"><label class="label" for="bas-paid-on">Paid on</label><input class="input" type="date" id="bas-paid-on" name="paid_on" required value="{{ e.date.isoformat() if e else today.isoformat() }}"></div>
-        <div class="field"><label class="label" for="bas-from">Paid from</label>
+        <div class="field"><span class="label"><label for="bas-from">Paid from</label>{% call help('bas-from', 'About paying from a bucket or account') %}Out of your tax bucket, it is taken out of the bucket and comes off its account, so what you have set aside and what you owe both drop.<span class="p">From an account, it comes off that account until you next type its balance in.</span>{% endcall %}</span>
           <select class="input" id="bas-from" name="paid_from">
             {% if tax_goal %}<option value="goal" {{ 'selected' if paid_from == 'goal' else '' }}>Out of {{ tax_goal.name }}, your tax bucket</option>{% endif %}
             {% for a in accounts %}<option value="account:{{ a.id }}" {{ 'selected' if paid_from == 'account:' ~ a.id else '' }}>From {{ a.name }}</option>{% endfor %}
@@ -65,7 +65,6 @@
           </select>
         </div>
       </div>
-      <p class="muted text-xs">Out of your tax bucket, it is taken out of the bucket and comes off its account, so what you have set aside and what you owe both drop. From an account, it comes off that account until you next type its balance in.</p>
       <div class="sheet-actions">
         <button class="btn btn-primary" type="submit">{{ 'Save' if e else 'Add payment' }}</button>
         {% if e %}<a class="btn" href="/tax#bas">Cancel</a>{% endif %}

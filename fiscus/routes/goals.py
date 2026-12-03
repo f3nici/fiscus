@@ -7,6 +7,7 @@ from __future__ import annotations
 import contextlib
 from datetime import date, timedelta
 from typing import Annotated
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
@@ -78,7 +79,7 @@ def show_goal(
             'v': view,
             'goal': goal,
             'moves': sorted(goal.moves, key=lambda m: (m.date, m.id), reverse=True),
-            'accounts': ledger.accounts(db, user),
+            'accounts': _held_in_choices(db, user, goal),
             'account': db.get(Account, goal.account_id) if goal.account_id else None,
             'lines': _lines(db, user),
             'saves_into': _saves_into(db, user),
@@ -88,15 +89,27 @@ def show_goal(
     )
 
 
+def _held_in_choices(db: Session, user: User, goal: Goal) -> list[Account]:
+    """The accounts a bucket can be held in: the open ones, and its own if it
+    has been closed, so saving the form does not take it away."""
+    accts = ledger.accounts(db, user)
+    if goal.account_id is not None and all(a.id != goal.account_id for a in accts):
+        own = db.get(Account, goal.account_id)
+        if own is not None:
+            accts.append(own)
+    return accts
+
+
 def _fields(
     db: Session, user: User, name: str, target: str, target_date: str, account_id: int
 ) -> tuple[str, int | None, date | None, Account | None]:
     clean = text(name, 'Name', 80)
-    cents = money(target, 'Target', allow_negative=False) if target.strip() else None
+    # A target of nothing is no target.
+    cents = (money(target, 'Target', allow_negative=False) or None) if target.strip() else None
     when = opt_date(target_date, 'Save by')
     if when is not None and cents is None:
         raise FormError('Give a target amount to save by a date')
-    return clean, cents or None, when, maybe_owned(db, Account, account_id, user)
+    return clean, cents, when, maybe_owned(db, Account, account_id, user)
 
 
 def _saves_into(db: Session, user: User) -> dict[int, str]:
@@ -160,6 +173,18 @@ def create_goal(
     return redirect(f'/buckets/{goal.id}', flash=f'{clean} added', request=request)
 
 
+def _holds(holds: str, was: str) -> int | None:
+    """Holds now, if the person changed it from what the form showed; else
+    None, so a form loaded before another move does not undo it. Raises
+    FormError."""
+    if not holds.strip():
+        return None
+    shown = money(was, 'Holds now') if was.strip() else None
+    if money(holds, 'Holds now') == shown:
+        return None
+    return money(holds, 'Holds now', allow_negative=False)
+
+
 @router.post('/buckets/{goal_id}')
 def save_goal(
     goal_id: int,
@@ -169,6 +194,7 @@ def save_goal(
     target_date: str = Form(''),
     account_id: int = Form(0),
     holds: str = Form(''),
+    holds_was: str = Form(''),
     keep_aside: bool = Form(False),
     is_tax: bool = Form(False),
     category_id: Annotated[list[int], Form()] = [],  # noqa: B006
@@ -180,7 +206,7 @@ def save_goal(
     try:
         clean, cents, when, acct = _fields(db, user, name, target, target_date, account_id)
         chosen = _chosen(db, user, category_id)
-        holds_cents = money(holds, 'Holds now', allow_negative=False) if holds.strip() else None
+        holds_cents = _holds(holds, holds_was)
     except FormError as exc:
         return redirect(f'/buckets/{goal.id}', flash=str(exc), request=request)
     goal.name = clean
@@ -210,6 +236,8 @@ def add_move(
     db: Session = DB,
 ) -> Response:
     goal = get_owned(db, Goal, goal_id, user)
+    if category_id < 0:
+        as_spent = False  # No, just put it in
     # The line it is spent from: the one named, else the bucket's only line.
     saved_from = service.lines(db, user, goal)
     line = next((c for c in saved_from if c.id == category_id), None)
@@ -222,14 +250,27 @@ def add_move(
         if cents == 0:
             raise FormError('Enter an amount')
         when = opt_date(on, 'Date') or c.clock.today()
+        if direction != 'out' and as_spent and line is None:
+            # Ticked to spend it from a line, which no longer saves into it:
+            # not a plain move in its place.
+            raise FormError(f'Choose a budget line {goal.name} is saved from')
     except FormError as exc:
         return redirect(target, flash=str(exc), request=request)
     if direction == 'out':
-        held = service.held(db, user).get(goal.id, 0)
+        # Money dated after today is not there yet; dated before, a take-out
+        # can be recorded late.
+        day = max(when, c.clock.today())
+        held = service.spare(db, user, goal, day)
         if cents > held:
+            verb = (
+                'holds'
+                if held == service.held(db, user, as_of=day).get(goal.id, 0)
+                else 'can spare'
+            )
+            on = f' on {day.strftime("%d %b")}' if day != c.clock.today() else ''
             return redirect(
                 target,
-                flash=f'{goal.name} holds {fmt(max(0, held))}, so that is the most to take out',
+                flash=f'{goal.name} {verb} {fmt(max(0, held))}{on}, so that is the most to take out',
                 request=request,
             )
         today = c.clock.today()
@@ -298,10 +339,15 @@ def delete_goal(
 
 @router.api_route('/goals', methods=['GET', 'POST'], include_in_schema=False)
 @router.api_route('/goals/{rest:path}', methods=['GET', 'POST'], include_in_schema=False)
-def renamed(request: Request, rest: str = '') -> Response:
+def renamed(request: Request) -> Response:
     """Goals became buckets (D86). A bookmark, or a page left open across the
-    update, still lands; 308 keeps a form's POST a POST."""
-    url = '/buckets' + (f'/{rest}' if rest else '')
-    if request.url.query:
-        url += f'?{request.url.query}'
+    update, still lands; 308 keeps a form's POST a POST. The path as it was
+    sent, still encoded, so `%3F` stays part of it."""
+    raw = request.scope.get('raw_path') or quote(request.scope['path']).encode()
+    url = '/buckets' + raw.decode('latin-1')[len('/goals') :]
+    # Not request.url.query: that is read from the decoded path, where a `%3F`
+    # has become a `?`.
+    query = request.scope.get('query_string', b'').decode('latin-1')
+    if query:
+        url += f'?{query}'
     return RedirectResponse(url, status_code=308)

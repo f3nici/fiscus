@@ -246,7 +246,9 @@ general savings. **Already saved** starts it with what it holds today.
 
 - **Put in or take out** on a bucket's page. Putting money in marks it as set
   aside. Taking it out is spending it (the flights, say), so it comes off the
-  account too, until you next type that balance in.
+  account too, until you next type that balance in. You can take out only
+  what it holds: money put in for a later day is not there yet, and money
+  already set to come out later is spoken for.
 - To free money without spending it, change **Holds now** under **Edit**.
 - **Keep this money out of what is free to spend** is ticked to begin with.
   Untick it for a bucket you only want to keep an eye on.
