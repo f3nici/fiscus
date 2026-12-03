@@ -212,6 +212,25 @@ class Expected:
         return pay_domain.spread(self.net_cents, first, last)
 
 
+def to_come(
+    db: Session, user: User, e: Expected, first: date, last: date, start_day: int
+) -> list[tuple[date, int]]:
+    """Irregular pay still to come over each day from `first` to `last`: its
+    spread (`Expected.spread`) less its payments dated in the same budget
+    month, to `last`, which are counted on their own dates (D74). A month
+    expects a typical month, or what is dated in it when that is more, as the
+    budget does. `start_day` is the budget month's first day."""
+    days = e.spread(first, last)
+    if not days:
+        return days
+
+    def month_of(day: date) -> date:
+        return recurrence.month_period(day, start_day)[0]
+
+    paid = [(s.date, s.net_cents) for s in payments(db, user, e.schedule, month_of(first), last)]
+    return pay_domain.less_paid(days, paid, month_of)
+
+
 def expected(db: Session, user: User, ps: PaySchedule, today: date) -> Expected:
     return Expected(ps, net_per_pay(db, user, ps, today), same_month(db, user, ps, today))
 

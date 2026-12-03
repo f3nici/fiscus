@@ -854,6 +854,24 @@ def test_any_budget_replaces_the_average_in_the_forecast(env: Env) -> None:
     assert [(e.name, e.monthly_cents, e.source) for e in est] == [('Groceries', -400_00, 'budget')]
 
 
+def test_a_budget_on_a_category_turned_transfer_leaves_the_forecast(env: Env) -> None:
+    """The budget page leaves a transfer's line out, so the forecast does too."""
+    alex = env.user('alex')
+    a = env.login(alex)
+    make_account(a)
+    a.post('/categories', data={'name': 'To savings'})
+    cid = cat_id(env, alex, 'To savings')
+    a.post('/budget', data={'category_id': str(cid), 'amount': '500'})
+    with env.db() as db:
+        est = forecasting.estimates(db, db.get(User, alex.id), date(2026, 10, 1))  # type: ignore[arg-type]
+    assert [(e.name, e.monthly_cents) for e in est] == [('To savings', -500_00)]
+    a.post(f'/categories/{cid}', data={'name': 'To savings', 'is_transfer': 'true'})
+    with env.db() as db:
+        est = forecasting.estimates(db, db.get(User, alex.id), date(2026, 10, 1))  # type: ignore[arg-type]
+    assert est == []
+    assert 'To savings' not in a.get('/budget').text
+
+
 # -------------------------------------------------- bills in the budget
 
 
