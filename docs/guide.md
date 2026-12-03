@@ -8,8 +8,11 @@ the short version.
 - [Passkeys and recovery](#passkeys-and-recovery)
 - [Installing the app on iOS and Android](#installing-the-app-on-ios-and-android)
 - [Budget import from a spreadsheet](#budget-import-from-a-spreadsheet)
+- [Buckets](#buckets)
 - [Importing bills from a file](#importing-bills-from-a-file)
 - [Irregular pay](#irregular-pay)
+- [Pay that changes with the time of year](#pay-that-changes-with-the-time-of-year)
+- [Home loan repayments](#home-loan-repayments)
 - [Tax paid with your BAS](#tax-paid-with-your-bas)
 - [Reminders with ntfy](#reminders-with-ntfy)
 - [Backup and restore](#backup-and-restore)
@@ -218,6 +221,36 @@ its bills. Anything that should appear on the calendar and in the forecast is a
 bill; add it on the Bills page (or import it, below). The Budget page also has
 a CSV template.
 
+## Buckets
+
+A bucket is money set aside inside one of your accounts for something: a
+trip, a rainy-day fund, the next car, the tax money. Nothing moves between
+accounts. The money stays where it is, so an offset keeps saving you
+interest, but it no longer counts as free to spend. The Accounts page shows
+each account split into its buckets, with what is left over as unallocated.
+
+On **Buckets**, press **Add a bucket**: a name, the account it sits in and,
+if you like, a target and a date to save by. With both, it says what to put
+in each month to fill it in time. Leave them blank for one with no end, like
+general savings. **Already saved** starts it with what it holds today.
+
+- **Put in or take out** on a bucket's page. Putting money in marks it as set
+  aside. Taking it out is spending it (the flights, say), so it comes off the
+  account too, until you next type that balance in.
+- To free money without spending it, change **Holds now** under **Edit**.
+- **Keep this money out of what is free to spend** is ticked to begin with.
+  Untick it for a bucket you only want to keep an eye on.
+- Tick **This is my tax money** on one bucket and the Tax page counts what it
+  holds as set aside for tax. A BAS payment can then come out of it.
+- Buckets sit outside the budget. Give one budget lines to save from (the
+  yearly bills, say) and each of those lines gets a **Put aside** button: it
+  takes the money off the line as spent and drops it into the bucket in one
+  go, so the budget shows it used and Free in accounts does not go up. Paying
+  the bill out of the bucket later is not spent a second time. A line saves
+  into one bucket; a bucket can save from several lines.
+- When you are finished with one, **Mark done** under **Edit**. What it held is
+  free again, and its history stays.
+
 ## Importing bills from a file
 
 Every recurring cost lives in one place, **Bills**: rent, rates, insurance,
@@ -352,9 +385,9 @@ It counts in the financial year of the quarter it is for, not the day it was
 paid: April to June, paid in July, counts in the year before, as the ATO
 counts it. The quarter offered first is the one just gone.
 
-Paid out of your tax goal, it is taken out of the goal, and comes off the
-goal's account, so what you have set aside and what you owe drop together.
-Removing that entry on the goal's page removes the payment too. Paid from an
+Paid out of your tax bucket, it is taken out of the bucket, and comes off
+the bucket's account, so what you have set aside and what you owe drop
+together. Removing that entry on the bucket's page removes the payment too. Paid from an
 account, it comes off that account until you next type its balance in. Not
 through Fiscus moves no balance, for one a balance you typed in already has.
 
@@ -466,9 +499,10 @@ Dependencies are pinned exactly in `pyproject.toml` and locked with hashes in
 `fiscus/static/vendor` (see its README).
 
 The README's screenshots come from a made-up household:
-`python scripts/screenshots.py` seeds it through the app's forms on a fixed
-date and writes `docs/screenshots/`. Run it when a screen changes. It needs
-Chromium; set `CHROMIUM_PATH` if Playwright's own is not installed.
+`PYTHONPATH=. python scripts/screenshots.py` seeds it through the app's forms
+on a fixed date and writes `docs/screenshots/`, light and dark. Run it when a
+screen changes. It needs Chromium; set `CHROMIUM_PATH` if Playwright's own is
+not installed.
 
 Read [`CLAUDE.md`](../CLAUDE.md) and [the design notes](.) before changing anything:
 the rules there (ownership on every query, money in cents, no data in the

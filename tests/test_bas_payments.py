@@ -42,11 +42,11 @@ def household(env: Env) -> tuple[CsrfClient, User, int, int]:
     )
     assert resp.status_code == 303
     resp = a.post(
-        '/goals',
+        '/buckets',
         data={'name': 'FFC Tax', 'account_id': str(acct), 'keep_aside': 'true', 'is_tax': 'true'},
     )
     goal = int(resp.headers['location'].rsplit('/', 1)[1])
-    a.post(f'/goals/{goal}/move', data={'amount': '3000', 'on': '2026-09-01'})
+    a.post(f'/buckets/{goal}/move', data={'amount': '3000', 'on': '2026-09-01'})
     return a, alex, acct, goal
 
 
@@ -99,7 +99,7 @@ def test_a_bas_payment_out_of_the_tax_goal(env: Env) -> None:
     assert 'No BAS payments yet' in page
     # The quarter just gone and the tax goal are the defaults.
     assert '<option value="2026-07-01" selected>July to September 2026</option>' in page
-    assert '<option value="goal" selected>Out of FFC Tax, your tax goal</option>' in page
+    assert '<option value="goal" selected>Out of FFC Tax, your tax bucket</option>' in page
 
     flash = pay(a, amount='1200', quarter='2026-07-01', paid_on='2026-09-30', paid_from='goal')
     assert 'paid%20with%20your%20BAS%20for%20July%20to%20September%202026' in flash
@@ -198,11 +198,11 @@ def test_the_goal_entry_and_the_payment_go_together(env: Env) -> None:
     pay(a, amount='1000', quarter='2026-07-01', paid_from='goal')
     [row] = payments(env)
     # Removing the goal entry removes the payment it made.
-    a.post(f'/goals/{goal}/moves/{row.goal_move_id}/delete')
+    a.post(f'/buckets/{goal}/moves/{row.goal_move_id}/delete')
     assert payments(env) == []
     # Deleting the goal keeps the payment, and the money stays off the account.
     pay(a, amount='1000', quarter='2026-07-01', paid_from='goal')
-    a.post(f'/goals/{goal}/delete')
+    a.post(f'/buckets/{goal}/delete')
     [row] = payments(env)
     assert row.goal_move_id is None
     with env.db() as db:
@@ -216,7 +216,7 @@ def test_the_goal_entry_and_the_payment_go_together(env: Env) -> None:
     resp = a.post(
         '/tax/payments', data={'amount': '5', 'quarter': '2026-07-01', 'paid_from': 'goal'}
     )
-    assert 'Mark%20a%20goal%20as%20your%20tax%20money' in resp.headers['set-cookie']
+    assert 'Mark%20a%20bucket%20as%20your%20tax%20money' in resp.headers['set-cookie']
     resp = a.post('/tax/payments', data={'amount': '5', 'quarter': '2026-07-02'})
     assert 'Choose%20the%20quarter' in resp.headers['set-cookie']
     assert len(payments(env)) == 1

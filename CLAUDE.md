@@ -10,7 +10,7 @@ passkey or using a recovery link (D56);
 one person, with no users page, nothing shared and no password (D52);
 accounts with balances typed in and kept by day (D39), moved by bills and
 loan repayments marked paid, payslips, spending taken off the budget and
-money taken out of goals until the next is typed in (D42, D45, D49, D73,
+money taken out of buckets until the next is typed in (D42, D45, D49, D73,
 D76); categories; bills with states, each paid from an account and
 filed under a category, one that varies expecting the average of its last
 three paid (D66); pay schedules and payslips (listed ten a page), pay
@@ -32,9 +32,9 @@ less tax paid with a BAS, counted in its quarter's year (D75); the
 dashboard; every amount hidden on a device at a tap (D80); ntfy reminders through ntfy.sh or a server of the person's own
 (D53), payslips to put in among them; backups, downloaded from Settings;
 payslip PDFs, single or in bulk, recording schedule paydays; casual pay;
-savings goals inside accounts, out of the budget, one of them
-the tax money, any of them saved from budget lines, one goal from several
-(D32 to D34, D36); saved-up lines say if they will cover their bills in the
+savings buckets inside accounts (goals in the code, D86), out of the budget,
+one of them the tax money, any of them saved from budget lines, one bucket
+from several (D32 to D34, D36); saved-up lines say if they will cover their bills in the
 year ahead, overdue ones first, and what they hold is typed in or lined up
 with them (D36, D40, D43, D44), a monthly line holding a yearly bill among
 them (D63); budget lines in groups and in an order set by
@@ -46,7 +46,7 @@ main action floating on a phone (D84); long lists search, categories most used
 first (D85). Since D25 the budget is kept by hand (spending taken off,
 balances typed in); the transactions, statement import, rules and matching
 screens went in D37 and Square sync in D55. Bills and loan repayments
-marked paid, payslips, budget spends and money taken out of goals still
+marked paid, payslips, budget spends and money taken out of buckets still
 write transactions; rows
 those features left stay. Next
 steps are in `docs/10-decisions.md` §3.
@@ -196,6 +196,11 @@ FISCUS_DATA_DIR=./data FISCUS_BASE_URL=http://localhost:8000 python -m fiscus
 
 ## Watch out for
 
+- **Goals are buckets on screen** (D86). The model, tables, columns, modules
+  and templates keep `goal`; every word a person reads says bucket, at
+  `/buckets`, with the `bucket` icon. `/goals` and anything under it answer
+  308 to the same path under `/buckets`, and a tab saved as `goals` reads as
+  `buckets` (`nav.RENAMED`). New text about one says bucket.
 - **One uvicorn worker, always.** SQLite, the in-memory rate limiter and the
   background jobs assume a single process. `python -m fiscus` enforces it.
 - **Route order matters** for literal paths beside `{id}` paths

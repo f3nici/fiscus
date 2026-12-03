@@ -57,7 +57,7 @@
 
   <div class="kpis cols-5">
     <div class="stat lead">
-      <div class="label">{% call titled('Free to spend', 'free', 'About free to spend') %}What your accounts hold after goals and the budget to {{ budget_end | d('dm') }}: money you can spend without taking it from anything planned. <a class="help-more" href="/budget">Open the budget</a>{% endcall %}</div>
+      <div class="label">{% call titled('Free to spend', 'free', 'About free to spend') %}What your accounts hold after buckets and the budget to {{ budget_end | d('dm') }}: money you can spend without taking it from anything planned. <a class="help-more" href="/budget">Open the budget</a>{% endcall %}</div>
       {% if accounts %}
         <div class="value {{ 'neg' if free.days[0] < 0 else '' }}">{{ figure(free.days[0]) }}</div>
       {% else %}
@@ -173,12 +173,12 @@
 
       {% if goals %}
         <section class="card">
-          <div class="card-head"><h2>Goals</h2><a class="aside" href="/goals">All</a></div>
+          <div class="card-head"><h2>Buckets</h2><a class="aside" href="/buckets">All</a></div>
           <ul class="list">
             {% for v in goals %}
               <li>
                 <span class="grow">
-                  <a class="title" href="/goals/{{ v.goal.id }}">{{ v.goal.name }}</a>
+                  <a class="title" href="/buckets/{{ v.goal.id }}">{{ v.goal.name }}</a>
                   {% if v.goal.target_cents %}<meter min="0" max="{{ v.goal.target_cents }}" value="{{ [[v.held_cents, 0] | max, v.goal.target_cents] | min }}">{{ v.progress.pct }}%</meter>{% endif %}
                 </span>
                 <span class="num">{{ v.held_cents | money }}{% if v.goal.target_cents %} <span class="text-xs muted">of {{ v.goal.target_cents | money }}</span>{% endif %}</span>

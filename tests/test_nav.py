@@ -35,9 +35,9 @@ def test_one_change_at_a_time() -> None:
     assert nav.changed(keys, 'add:bills') == ('home', 'tax', 'pay', 'bills')
     assert nav.changed(keys, 'reset') == nav.DEFAULT_TABS
     # From a page that was already out of date: nothing to move or add twice.
-    assert nav.changed(keys, 'later:goals') == keys
+    assert nav.changed(keys, 'later:buckets') == keys
     assert nav.changed(keys, 'add:tax') == keys
-    assert nav.changed(keys, 'remove:goals') == keys
+    assert nav.changed(keys, 'remove:buckets') == keys
     with pytest.raises(nav.TabsError, match='between 2 and 5'):
         nav.changed(('home', 'tax'), 'remove:tax')
     with pytest.raises(nav.TabsError, match='between 2 and 5'):
@@ -55,7 +55,11 @@ def test_stored_falls_back_to_the_default() -> None:
     # A screen gone since is left out; too few left is the default again.
     assert nav.stored('["tax", "gone", "pay", "tax"]') == ('tax', 'pay')
     assert nav.stored('["tax", "gone"]') == nav.DEFAULT_TABS
-    assert nav.stored(nav.dump(('goals', 'loans'))) == ('goals', 'loans')
+    assert nav.stored(nav.dump(('buckets', 'loans'))) == ('buckets', 'loans')
+    # Goals became buckets (D86): a tab saved before keeps its place.
+    assert nav.stored('["tax", "goals", "pay"]') == ('tax', 'buckets', 'pay')
+    assert nav.stored('["goals", "buckets"]') == nav.DEFAULT_TABS
+    assert nav.changed(('home', 'tax'), 'add:goals') == ('home', 'tax', 'buckets')
     assert nav.dump(nav.DEFAULT_TABS) == ''
 
 

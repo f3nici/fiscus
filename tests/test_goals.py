@@ -1,4 +1,5 @@
-"""Savings goals: money kept aside inside an account, off the free money, not in the budget."""
+"""Buckets (goals in the code, D86): money kept aside inside an account, off the free
+money, not in the budget."""
 
 from __future__ import annotations
 
@@ -34,7 +35,7 @@ def test_per_month_rounds_up_and_stops_at_the_target() -> None:
 
 
 def _goal(client: object, **data: str | list[str]) -> int:
-    resp = client.post('/goals', data=data)  # type: ignore[attr-defined]
+    resp = client.post('/buckets', data=data)  # type: ignore[attr-defined]
     assert resp.status_code == 303, resp.text
     return int(resp.headers['location'].rsplit('/', 1)[1])
 
@@ -55,14 +56,14 @@ def test_a_goal_splits_an_account_and_stays_out_of_the_budget(env: Env) -> None:
     # A bucket with no target, counted as free to spend.
     savings = _goal(a, name='Savings', account_id=str(offset), saved='2000')
 
-    page = a.get(f'/goals/{japan}').text
+    page = a.get(f'/buckets/{japan}').text
     assert '$1,000.00' in page and '$833.34' in page and '6 months left' in page
     # Goals have no budget line.
     budget = a.get('/budget?month=2026-10').text
     assert 'Japan trip' not in budget and '$833.34' not in budget
 
     resp = a.post(
-        f'/goals/{japan}/move',
+        f'/buckets/{japan}/move',
         data={'amount': '500', 'note': 'Pay day', 'back': '/budget?month=2026-10'},
         follow_redirects=True,
     )
@@ -77,9 +78,9 @@ def test_a_goal_splits_an_account_and_stays_out_of_the_budget(env: Env) -> None:
     assert 'Japan trip' in show and '(counted as free)' in show and '$11,500.00' in show
 
     # Taking money out and correcting what it holds.
-    a.post(f'/goals/{japan}/move', data={'amount': '200', 'direction': 'out'})
+    a.post(f'/buckets/{japan}/move', data={'amount': '200', 'direction': 'out'})
     a.post(
-        f'/goals/{japan}',
+        f'/buckets/{japan}',
         data={
             'name': 'Japan trip',
             'account_id': str(offset),
@@ -95,14 +96,14 @@ def test_a_goal_splits_an_account_and_stays_out_of_the_budget(env: Env) -> None:
         assert [m.amount_cents for m in moves] == [100_000, 50_000, -20_000, 10_000]
 
     # Done: its money free again.
-    a.post(f'/goals/{japan}/done')
+    a.post(f'/buckets/{japan}/done')
     budget = a.get('/budget?month=2026-10').text
     assert 'kept in' not in budget
     with env.db() as db:
         goal = db.get(Goal, japan)
         assert goal is not None and goal.archived
 
-    a.post(f'/goals/{savings}/delete')
+    a.post(f'/buckets/{savings}/delete')
     with env.db() as db:
         assert db.get(Goal, savings) is None
         assert db.execute(select(GoalMove).where(GoalMove.goal_id == savings)).first() is None
@@ -111,7 +112,7 @@ def test_a_goal_splits_an_account_and_stays_out_of_the_budget(env: Env) -> None:
 def test_a_goal_needs_a_target_for_a_date(env: Env) -> None:
     a = env.login(env.user('alex'))
     resp = a.post(
-        '/goals', data={'name': 'Car', 'target_date': '2027-01-01'}, follow_redirects=True
+        '/buckets', data={'name': 'Car', 'target_date': '2027-01-01'}, follow_redirects=True
     )
     assert 'Give a target amount to save by a date' in resp.text
     with env.db() as db:
@@ -135,15 +136,15 @@ def test_a_tax_goal_counts_as_set_aside_for_tax(env: Env) -> None:
     other = _goal(a, name='Other', saved='50', keep_aside='true')
     page = a.get('/tax').text
     assert '$1,200.00</strong> set aside for tax' in page and 'in your <a' in page
-    goal_page = a.get(f'/goals/{tax}').text
-    assert 'This goal is your tax money' in goal_page
+    goal_page = a.get(f'/buckets/{tax}').text
+    assert 'This bucket is your tax money' in goal_page
 
     # Kept aside like any goal: off the free money, not in the budget.
     budget = a.get('/budget').text
     assert '$1,250.00 kept in' in budget
 
     # Only one goal is the tax money.
-    a.post(f'/goals/{other}', data={'name': 'Other', 'is_tax': 'true', 'keep_aside': 'true'})
+    a.post(f'/buckets/{other}', data={'name': 'Other', 'is_tax': 'true', 'keep_aside': 'true'})
     with env.db() as db:
         assert [g.name for g in db.execute(select(Goal).where(Goal.is_tax)).scalars()] == ['Other']
     assert '$50.00</strong> set aside for tax' in a.get('/tax').text
@@ -167,8 +168,8 @@ def test_a_move_from_another_goal_is_not_found(env: Env) -> None:
     two = _goal(a, name='Two', saved='20')
     with env.db() as db:
         mid = db.execute(select(GoalMove.id).where(GoalMove.goal_id == one)).scalar_one()
-    assert a.post(f'/goals/{two}/moves/{mid}/delete').status_code == 404
-    assert a.post(f'/goals/{one}/moves/{mid}/delete').status_code == 303
+    assert a.post(f'/buckets/{two}/moves/{mid}/delete').status_code == 404
+    assert a.post(f'/buckets/{one}/moves/{mid}/delete').status_code == 303
 
 
 def test_putting_aside_from_a_budget_line_spends_it_and_keeps_it_aside(env: Env) -> None:
@@ -183,7 +184,7 @@ def test_putting_aside_from_a_budget_line_spends_it_and_keeps_it_aside(env: Env)
 
     # One click: spent on the line and into the goal, free money unchanged.
     resp = a.post(
-        f'/goals/{goal}/move',
+        f'/buckets/{goal}/move',
         data={'amount': '250', 'as_spent': 'true', 'back': '/budget'},
         follow_redirects=True,
     )
@@ -196,7 +197,7 @@ def test_putting_aside_from_a_budget_line_spends_it_and_keeps_it_aside(env: Env)
         assert (move.amount_cents, move.spend_id) == (25_000, spend.id)
 
     # Paying the bill comes out of the goal and is not spent again.
-    a.post(f'/goals/{goal}/move', data={'amount': '200', 'direction': 'out', 'as_spent': 'true'})
+    a.post(f'/buckets/{goal}/move', data={'amount': '200', 'direction': 'out', 'as_spent': 'true'})
     with env.db() as db:
         assert db.execute(select(func.count(BudgetSpend.id))).scalar() == 1
 
@@ -204,16 +205,16 @@ def test_putting_aside_from_a_budget_line_spends_it_and_keeps_it_aside(env: Env)
     a.post(f'/budget/spend/{spend.id}/delete')
     with env.db() as db:
         assert db.get(GoalMove, move.id) is None
-    a.post(f'/goals/{goal}/move', data={'amount': '100', 'as_spent': 'true'})
+    a.post(f'/buckets/{goal}/move', data={'amount': '100', 'as_spent': 'true'})
     with env.db() as db:
         again = db.execute(select(GoalMove).where(GoalMove.spend_id.is_not(None))).scalar_one()
         sid = again.spend_id
-    a.post(f'/goals/{goal}/moves/{again.id}/delete')
+    a.post(f'/buckets/{goal}/moves/{again.id}/delete')
     with env.db() as db:
         assert db.get(BudgetSpend, sid) is None
 
     # Deleting the category leaves the goal holding what was put aside.
-    a.post(f'/goals/{goal}/move', data={'amount': '50', 'as_spent': 'true'})
+    a.post(f'/buckets/{goal}/move', data={'amount': '50', 'as_spent': 'true'})
     a.post(f'/categories/{cid}/delete')
     with env.db() as db:
         g = db.get(Goal, goal)
@@ -230,7 +231,7 @@ def test_a_put_aside_changed_on_the_budget_keeps_its_goal_in_step(env: Env) -> N
         with env.db() as db:
             ids[name] = db.execute(select(Category.id).where(Category.name == name)).scalar_one()
     goal = _goal(a, name='Bills', account_id=str(main), category_id=str(ids['Utilities']))
-    a.post(f'/goals/{goal}/move', data={'amount': '250', 'as_spent': 'true'})
+    a.post(f'/buckets/{goal}/move', data={'amount': '250', 'as_spent': 'true'})
     with env.db() as db:
         spend = db.execute(select(BudgetSpend.id)).scalar_one()
     # It writes no transaction (D49), so it has no account to change.
@@ -265,19 +266,19 @@ def test_one_goal_saves_from_several_lines(env: Env) -> None:
         with env.db() as db:
             ids[name] = db.execute(select(Category.id).where(Category.name == name)).scalar_one()
     goal = _goal(a, name='Yearly bills', category_id=[str(ids['Car insurance']), str(ids['Rego'])])
-    page = a.get(f'/goals/{goal}').text
+    page = a.get(f'/buckets/{goal}').text
     assert 'Car insurance</a> and <a' in page and 'budget lines' in page
-    assert a.get('/budget').text.count('Saved into <a href="/goals/') == 2
+    assert a.get('/budget').text.count('Saved into <a href="/buckets/') == 2
 
     # Each line's Put aside spends from that line.
     for name, amount in (('Car insurance', '30'), ('Rego', '20')):
         a.post(
-            f'/goals/{goal}/move',
+            f'/buckets/{goal}/move',
             data={'amount': amount, 'as_spent': 'true', 'category_id': str(ids[name])},
         )
     # A line that is not the goal's is not spent from: an ordinary move in.
     a.post(
-        f'/goals/{goal}/move',
+        f'/buckets/{goal}/move',
         data={'amount': '5', 'as_spent': 'true', 'category_id': str(ids['Roadside'])},
     )
     with env.db() as db:
@@ -291,7 +292,7 @@ def test_one_goal_saves_from_several_lines(env: Env) -> None:
         assert db.get(Category, ids['Rego']).goal_id == other  # type: ignore[union-attr]
         assert db.get(Category, ids['Car insurance']).goal_id == goal  # type: ignore[union-attr]
     # Unticking everything leaves the goal with no lines.
-    a.post(f'/goals/{goal}', data={'name': 'Yearly bills'})
+    a.post(f'/buckets/{goal}', data={'name': 'Yearly bills'})
     with env.db() as db:
         assert db.get(Category, ids['Car insurance']).goal_id is None  # type: ignore[union-attr]
 
@@ -304,7 +305,7 @@ def test_a_goal_saves_only_from_a_spending_line(env: Env) -> None:
         cat.is_income = True
         db.commit()
         cid = cat.id
-    resp = a.post('/goals', data={'name': 'X', 'category_id': str(cid)}, follow_redirects=True)
+    resp = a.post('/buckets', data={'name': 'X', 'category_id': str(cid)}, follow_redirects=True)
     assert 'Choose a spending category to save from' in resp.text
 
 
@@ -312,14 +313,14 @@ def test_a_goal_cannot_give_out_more_than_it_holds(env: Env) -> None:
     a = env.login(env.user('alex'))
     main = make_account(a, 'Main', 'transaction', '5000')
     trip = _goal(a, name='Trip', account_id=str(main), saved='300', keep_aside='true')
-    resp = a.post(f'/goals/{trip}/move', data={'amount': '301', 'direction': 'out'})
+    resp = a.post(f'/buckets/{trip}/move', data={'amount': '301', 'direction': 'out'})
     assert 'the%20most%20to%20take%20out' in resp.headers['set-cookie']
-    a.post(f'/goals/{trip}/move', data={'amount': '300', 'direction': 'out'})
+    a.post(f'/buckets/{trip}/move', data={'amount': '300', 'direction': 'out'})
     with env.db() as db:
         g = db.get(Goal, trip)
         assert g is not None and sum(m.amount_cents for m in g.moves) == 0
     # Holds now cannot be set below nothing either.
-    resp = a.post(f'/goals/{trip}', data={'name': 'Trip', 'holds': '-50', 'keep_aside': 'true'})
+    resp = a.post(f'/buckets/{trip}', data={'name': 'Trip', 'holds': '-50', 'keep_aside': 'true'})
     assert 'cannot%20be%20negative' in resp.headers['set-cookie']
 
 
@@ -351,8 +352,29 @@ def test_deleting_a_goal_removes_what_was_put_aside_into_it(env: Env) -> None:
     with env.db() as db:
         cid = db.execute(select(Category.id).where(Category.name == 'Utilities')).scalar_one()
     goal = _goal(a, name='Pot', account_id=str(main), category_id=str(cid), keep_aside='true')
-    a.post(f'/goals/{goal}/move', data={'amount': '250', 'as_spent': 'true'})
-    a.post(f'/goals/{goal}/delete')
+    a.post(f'/buckets/{goal}/move', data={'amount': '250', 'as_spent': 'true'})
+    a.post(f'/buckets/{goal}/delete')
     with env.db() as db:
         assert db.execute(select(func.count(BudgetSpend.id))).scalar() == 0
         assert db.execute(select(func.count(GoalMove.id))).scalar() == 0
+
+
+def test_goals_became_buckets_and_old_links_still_land(env: Env) -> None:
+    """D86: the screen is Buckets at /buckets; a bookmark or a page left open
+    at /goals is sent on, a form's POST still a POST."""
+    a = env.login(env.user('alex'))
+    page = a.get('/buckets').text
+    assert '<h1><span class="titled"><span>Buckets</span>' in page
+    assert 'Add a bucket' in page and 'goal' not in page.lower()
+    resp = a.get('/goals', follow_redirects=False)
+    assert resp.status_code == 308 and resp.headers['location'] == '/buckets'
+    resp = a.get('/goals/7?x=1', follow_redirects=False)
+    assert resp.status_code == 308 and resp.headers['location'] == '/buckets/7?x=1'
+    resp = a.post('/goals', data={'name': 'Car'}, follow_redirects=False)
+    assert resp.status_code == 308 and resp.headers['location'] == '/buckets'
+    # Followed, the POST lands on the new route and makes the bucket.
+    resp = a.post('/goals', data={'name': 'Car'}, follow_redirects=True)
+    assert resp.status_code == 200 and 'Car added' in resp.text
+    with env.db() as db:
+        car = db.execute(select(Goal.id).where(Goal.name == 'Car')).scalar_one()
+    assert resp.url.path == f'/buckets/{car}'

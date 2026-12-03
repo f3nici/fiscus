@@ -31,7 +31,7 @@ Rate limited: everything under `/auth/` and `/setup/`, by IP and by username.
 | Forecast | `/forecast?months=&scenario_id=` (repeated for several, D69), `POST /transfers`, `/transfers/{id}/delete`, `/scenarios`, `POST /scenarios`, `/scenarios/{id}`, `/delete`, `/adjustments`, `/adjustments/{id}/delete` |
 | Budget | `/budget?month=YYYY-MM`, `POST /budget`, `POST /budget/spend`, `/spend/{id}/delete`, `/start-day`, `POST /budget/{category}/move`, `/remove`, `/saved`, `POST /budget/groups/fold`, `POST /budget/groups`, `POST /budget/groups/{id}`, `/move`, `/delete`, `/budget/template.csv`, `POST /budget/import`, `/budget/import/{file}?sheet=`, `POST .../apply` |
 | Bill import | `/bills/import`, `POST /bills/import`, `/bills/template.csv`, `/bills/template.json`, `/bills/import/{file}`, `POST .../apply`; `/housing` redirects to `/bills` |
-| Goals | `/goals`, `POST /goals`, `/goals/{id}`, `POST /goals/{id}`, `/move`, `/moves/{move}/delete`, `/done`, `/delete` |
+| Buckets | `/buckets`, `POST /buckets`, `/buckets/{id}`, `POST /buckets/{id}`, `/move`, `/moves/{move}/delete`, `/done`, `/delete`; `/goals` and anything under it answer 308 to the same path under `/buckets` (D86) |
 | Tax | `/tax`, `/tax?payment={id}` (a BAS payment's form), `POST /tax/deductions`, `POST /tax/payments[/{id}]`, `/tax/payments/{id}/delete` (D75) |
 | Settings | `/settings`, `POST /settings/passkeys/options`, `/verify`, `/{id}/rename`, `/{id}/revoke`, `POST /settings/forecast`, `POST /settings/ntfy`, `/ntfy/test`, `/ntfy/clear-token`; the admin's `POST /settings/backups/run`, `/backups/download` (404 for anyone else) |
 | Sign out | `POST /auth/logout` |

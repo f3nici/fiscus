@@ -3,7 +3,7 @@
 {% block title %}Accounts{% endblock %}
 {% block content %}
   <div class="page-head">
-    <h1>{% call titled('Accounts', 'accounts', 'About accounts and goals') %}One account can hold several things: a trip, general savings, an emergency fund. Keep the account's real balance here and split it into <a href="/goals">goals</a>; what is left over shows as unallocated.{% endcall %}</h1>
+    <h1>{% call titled('Accounts', 'accounts', 'About accounts and buckets') %}One account can hold several things: a trip, general savings, an emergency fund. Keep the account's real balance here and split it into <a href="/buckets">buckets</a>; what is left over shows as unallocated.{% endcall %}</h1>
     {% set active = accounts | rejectattr('archived') | list %}
     <div class="row head-actions">
       <a class="btn" href="/accounts/new">{{ icon('plus') }} Add account</a>
@@ -25,7 +25,7 @@
                 {% set split = splits.get(a.id) %}
                 {% if split %}
                   <div class="text-xs muted">
-                    {% for v in split.views %}<a href="/goals/{{ v.goal.id }}">{{ v.goal.name }}</a> {{ v.held_cents | money }} · {% endfor %}
+                    {% for v in split.views %}<a href="/buckets/{{ v.goal.id }}">{{ v.goal.name }}</a> {{ v.held_cents | money }} · {% endfor %}
                     <span class="{{ 'neg' if split.unallocated_cents < 0 else '' }}">Unallocated {{ split.unallocated_cents | money }}</span>
                   </div>
                 {% endif %}

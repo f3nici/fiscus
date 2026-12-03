@@ -301,14 +301,14 @@ def test_the_forecast_free_to_spend_and_a_new_income(env: Env) -> None:
         {'name': 'Japan trip', 'saved': '1000', 'keep_aside': 'true'},
         {'name': 'Spare', 'saved': '200'},
     ):
-        assert a.post('/goals', data={'account_id': str(acct), **goal}).status_code == 303
+        assert a.post('/buckets', data={'account_id': str(acct), **goal}).status_code == 303
     page = a.get('/forecast?months=1').text
     data = chart_data(page)
     assert data['free'] == [c - 1000_00 for c in data['combined']]
     # Its own trend: the same line, $1,000 lower.
     assert data['free_trend'] == [v - 1000_00 for v in data['trend']]
     assert 'Free to spend is <a href="/budget">Free in accounts now</a> from the budget' in page
-    assert 'less the $1,000.00 your <a href="/goals">goals</a> keep aside' in page
+    assert 'less the $1,000.00 your <a href="/buckets">buckets</a> keep aside' in page
     assert '<th class="num">Free to spend</th>' in page
     # A second job, as a scenario.
     resp = a.post('/scenarios', data={'name': 'Second job'})
@@ -444,7 +444,7 @@ def test_free_to_spend_starts_where_the_budget_has_it(env: Env) -> None:
         data={'name': 'Tax', 'type': 'savings', 'opening_balance': '800', 'is_set_aside': 'true'},
     )
     a.post(
-        '/goals',
+        '/buckets',
         data={'name': 'Japan trip', 'account_id': str(acct), 'saved': '1000', 'keep_aside': 'true'},
     )
     groceries = _groceries(env, alex)
@@ -1052,9 +1052,9 @@ def test_a_saved_up_line_says_whether_it_will_hold_its_next_bill(env: Env) -> No
     a.post(f'/budget/{car}/saved', data={'saved': '192.50'})
 
     # Put aside into a goal: out of the line, but still kept for the bill.
-    goal = a.post('/goals', data={'name': 'Yearly bills', 'category_id': str(car)})
+    goal = a.post('/buckets', data={'name': 'Yearly bills', 'category_id': str(car)})
     gid = int(goal.headers['location'].rsplit('/', 1)[1])
-    a.post(f'/goals/{gid}/move', data={'amount': '192.50', 'as_spent': 'true'})
+    a.post(f'/buckets/{gid}/move', data={'amount': '192.50', 'as_spent': 'true'})
     page = a.get('/budget').text
     assert '$0.00' in page and '$330.00 due 15 Mar 2027: on track' in page
 
@@ -1117,9 +1117,9 @@ def test_what_a_saved_up_line_holds_is_set_by_hand(env: Env) -> None:
         category_id=str(car),
     )
     a.post('/budget', data={'category_id': str(car), 'amount': '0', 'cycle_months': '12'})
-    goal = a.post('/goals', data={'name': 'Yearly bills', 'category_id': str(car)})
+    goal = a.post('/buckets', data={'name': 'Yearly bills', 'category_id': str(car)})
     gid = int(goal.headers['location'].rsplit('/', 1)[1])
-    a.post(f'/goals/{gid}/move', data={'amount': '60', 'as_spent': 'true'})
+    a.post(f'/buckets/{gid}/move', data={'amount': '60', 'as_spent': 'true'})
     # October: 75 in, 60 put aside. Four more months to February, and the 60
     # in the goal, leave 540 to hold now.
     assert _saved(env, alex, date(2026, 10, 1))['Transport'] == (15_00, 'ok')

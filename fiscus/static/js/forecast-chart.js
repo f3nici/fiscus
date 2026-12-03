@@ -1,6 +1,6 @@
 /*
  * The forecast chart, drawn with the vendored uPlot. Combined balance, what
- * is free to spend after goals and the budget, an optional scenario, each with
+ * is free to spend after buckets and the budget, an optional scenario, each with
  * its trend, each account, and the low-balance line, on the same axes. One
  * hue, on all accounts; everything else is ink or grey, and the account behind
  * a low-balance warning is drawn in the negative colour (D68). The dashboard

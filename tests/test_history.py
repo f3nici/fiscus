@@ -135,7 +135,7 @@ def test_day_to_day_spending_against_the_same_day_last_month(env: Env) -> None:
     goal = _goal(
         a, name='Groceries pot', account_id=str(main), category_id=str(groceries), keep_aside='true'
     )
-    a.post(f'/goals/{goal}/move', data={'amount': '30', 'as_spent': 'true'})
+    a.post(f'/buckets/{goal}/move', data={'amount': '30', 'as_spent': 'true'})
     with env.db() as db:
         user = db.get(User, alex.id)
         assert user is not None

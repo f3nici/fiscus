@@ -409,11 +409,11 @@ def test_spending_a_typed_balance_already_has_moves_nothing(env: Env) -> None:
     assert 'The balance typed in for Everyday on 30 Sep already has it' in resp.text
     assert balance(env, alex, acct) == 1000_00
     # A spend put in a goal from its line stays in the account.
-    a.post('/goals', data={'name': 'Christmas', 'account_id': str(acct)})
+    a.post('/buckets', data={'name': 'Christmas', 'account_id': str(acct)})
     with env.db() as db:
         goal = db.execute(select(Goal.id)).scalar_one()
     a.post(
-        f'/goals/{goal}/move',
+        f'/buckets/{goal}/move',
         data={'amount': '50', 'as_spent': 'true', 'category_id': str(groceries)},
     )
     assert balance(env, alex, acct) == 1000_00
@@ -499,14 +499,14 @@ def test_money_taken_out_of_a_goal_comes_off_its_account(env: Env) -> None:
     offset = typed_account(a, 'Offset', '5000', 'offset')
     env.clock.set(NOW)
     a.post(
-        '/goals',
+        '/buckets',
         data={'name': 'Japan', 'account_id': str(offset), 'saved': '1000', 'keep_aside': 'true'},
     )
     goal = _goal_id(env)
     assert '$4,000.00 in accounts (after $1,000.00 kept in' in a.get('/budget').text
 
     resp = a.post(
-        f'/goals/{goal}/move',
+        f'/buckets/{goal}/move',
         data={'amount': '300', 'direction': 'out', 'note': 'Flights', 'back': '/budget'},
         follow_redirects=True,
     )
@@ -522,7 +522,7 @@ def test_money_taken_out_of_a_goal_comes_off_its_account(env: Env) -> None:
     )
     assert txn.goal_move_id is not None and txn.category_id is None
     page = a.get(f'/accounts/{offset}').text
-    assert 'Japan · Flights' in page and 'out of a goal' in page
+    assert 'Japan · Flights' in page and 'out of a bucket' in page
     # It was saved up for, not spending to forecast every month.
     with env.db() as db:
         u = db.get(User, alex.id)
@@ -530,23 +530,23 @@ def test_money_taken_out_of_a_goal_comes_off_its_account(env: Env) -> None:
         assert forecasting.estimates(db, u, env.clock.today()) == []
 
     # Removing the entry puts it back in the goal and the account.
-    a.post(f'/goals/{goal}/moves/{txn.goal_move_id}/delete')
+    a.post(f'/buckets/{goal}/moves/{txn.goal_move_id}/delete')
     assert moves(env) == [] and balance(env, alex, offset) == 5000_00
     # Holds now frees money without spending it: no account moves.
     a.post(
-        f'/goals/{goal}',
+        f'/buckets/{goal}',
         data={'name': 'Japan', 'account_id': str(offset), 'holds': '800', 'keep_aside': 'true'},
     )
     assert moves(env) == [] and balance(env, alex, offset) == 5000_00
     # Putting money in moves no account either.
-    a.post(f'/goals/{goal}/move', data={'amount': '100'})
+    a.post(f'/buckets/{goal}/move', data={'amount': '100'})
     assert moves(env) == []
 
     # Deleting the goal leaves what was spent from it off the account (as D58).
-    a.post(f'/goals/{goal}/move', data={'amount': '250', 'direction': 'out'})
+    a.post(f'/buckets/{goal}/move', data={'amount': '250', 'direction': 'out'})
     [txn] = moves(env)
     assert txn.description == 'Out of Japan'
-    a.post(f'/goals/{goal}/delete')
+    a.post(f'/buckets/{goal}/delete')
     [kept] = moves(env)
     assert kept.id == txn.id and kept.goal_move_id is None
     assert kept.dedup_hash == f'{ledger.KEPT}{kept.id}'
@@ -560,16 +560,16 @@ def test_a_goal_in_no_account_spends_from_the_spending_account(env: Env) -> None
     everyday = typed_account(a)
     savings = typed_account(a, 'Savings', '5000', 'savings')
     env.clock.set(NOW)
-    a.post('/goals', data={'name': 'Rainy day', 'saved': '400', 'keep_aside': 'true'})
+    a.post('/buckets', data={'name': 'Rainy day', 'saved': '400', 'keep_aside': 'true'})
     goal = _goal_id(env)
     resp = a.post(
-        f'/goals/{goal}/move', data={'amount': '100', 'direction': 'out'}, follow_redirects=True
+        f'/buckets/{goal}/move', data={'amount': '100', 'direction': 'out'}, follow_redirects=True
     )
     assert '$100.00 out of Rainy day. Everyday is now $900.00' in resp.text
     assert balance(env, alex, savings) == 5000_00
     # Dated a day the typed balance already has, it moves nothing.
     resp = a.post(
-        f'/goals/{goal}/move',
+        f'/buckets/{goal}/move',
         data={'amount': '50', 'direction': 'out', 'on': '2026-09-29'},
         follow_redirects=True,
     )

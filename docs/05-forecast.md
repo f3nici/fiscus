@@ -88,8 +88,8 @@ trend (the least-squares straight line over every day shown, and its rise in
 an average month), loan balances, month-end rows, payoff dates and the first
 day a non-credit-card account falls below the threshold. The page also draws
 Free to spend, the budget page's Free in accounts now day by day (D51): the
-accounts the budget counts (not the tax set-aside), less what goals kept
-aside hold today (the same amount off every day, as goals never move money
+accounts the budget counts (not the tax set-aside), less what buckets kept
+aside hold today (the same amount off every day, as buckets never move money
 between accounts, D46) and what is still budgeted for the rest of each day's
 budget month (`domain/forecast.still_to_spend`). Today's is the budget's
 Still to spend; later days spend each line as the forecast does (its share

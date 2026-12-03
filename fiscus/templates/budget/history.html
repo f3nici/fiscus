@@ -21,7 +21,7 @@
   {% else %}
     {% if pace %}
       <section class="card mb" id="pace">
-        <h2>{% call titled('Day-to-day spending', 'pace', 'About day-to-day spending') %}What you take off the budget by hand: groceries, fuel and the like. Bills, loan repayments and money put aside into goals are left out, since they are known amounts.{% endcall %}</h2>
+        <h2>{% call titled('Day-to-day spending', 'pace', 'About day-to-day spending') %}What you take off the budget by hand: groceries, fuel and the like. Bills, loan repayments and money put aside into buckets are left out, since they are known amounts.{% endcall %}</h2>
         <div class="pace">
           <div>
             <div class="value num">{{ pace.now_cents | money }}</div>
