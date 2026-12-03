@@ -92,6 +92,9 @@ class AuthSession(Base):
     method: Mapped[str] = mapped_column(String(20))
     ip: Mapped[str] = mapped_column(String(64), default='')
     user_agent: Mapped[str] = mapped_column(String(255), default='')
+    # When it last proved a passkey: at sign-in, or confirming before a
+    # passkey is added or revoked (D88).
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 class SetupLink(Base):

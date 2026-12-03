@@ -23,7 +23,6 @@ from fiscus.services.access import in_range, owned
 from fiscus.services.users import passkey_count, settings_for
 from fiscus.web import (
     DB,
-    HIDE_AMOUNTS,
     admin_user,
     client_ip,
     ctx,
@@ -112,6 +111,7 @@ def _page(
             'accounts': accounts,
             'recovered': request.query_params.get('recovered') == '1',
             'passkeys_allowed': c.settings.passkeys_allowed,
+            'confirmed': _confirmed(request),
             **(extra or {}),
         },
         status_code=status_code,
@@ -125,11 +125,61 @@ def settings_page(
     return _page(request, db, user)
 
 
+def _confirmed(request: Request) -> bool:
+    """Whether this session proved a passkey lately (D88)."""
+    here = getattr(request.state, 'auth_session', None)
+    return svc.confirmed(here, utcnow_naive(ctx(request).clock))
+
+
+CONFIRM_FIRST = 'Confirm it is you with a passkey first'
+
+
+@router.post('/settings/passkeys/confirm/options')
+async def confirm_options(
+    request: Request, user: User = Depends(current_user), db: Session = DB
+) -> Response:
+    """Ask for one of this person's passkeys before one is added or revoked:
+    a signed-in phone picked up by someone else should not be enough (D88)."""
+    limit(request, 'login_ip', client_ip(request))
+    c = ctx(request)
+    return JSONResponse(svc.authentication_options(db, c.settings, c.clock, user.username))
+
+
+@router.post('/settings/passkeys/confirm/verify')
+async def confirm_verify(
+    request: Request, user: User = Depends(current_user), db: Session = DB
+) -> Response:
+    body = await _json(request)
+    ip = client_ip(request)
+    limit(request, 'login_ip', ip)
+    c = ctx(request)
+    try:
+        who, _cred = svc.finish_authentication(
+            db, c.settings, c.clock, str(body.get('handle', '')), body.get('credential') or {}
+        )
+    except svc.AuthError as exc:
+        audit.record(
+            db, c.clock, 'login.failed', actor_id=user.id, ip=ip, method='confirm', reason=str(exc)
+        )
+        db.commit()
+        return JSONResponse({'error': str(exc)}, status_code=400)
+    here = getattr(request.state, 'auth_session', None)
+    if who.id != user.id or here is None:
+        return JSONResponse({'error': 'That passkey is not one of yours.'}, status_code=400)
+    here.verified_at = utcnow_naive(c.clock)
+    audit.record(db, c.clock, 'session.confirmed', actor_id=user.id, ip=ip)
+    return JSONResponse({'ok': True, 'redirect': '/settings#passkeys'})
+
+
 @router.post('/settings/passkeys/options')
 async def add_passkey_options(
     request: Request, user: User = Depends(current_user), db: Session = DB
 ) -> Response:
     limit(request, 'register_ip', client_ip(request))
+    if not _confirmed(request):
+        # The challenge is only ever given out confirmed, so the verify that
+        # spends it needs no check of its own.
+        return JSONResponse({'error': CONFIRM_FIRST, 'confirm': True}, status_code=403)
     c = ctx(request)
     return JSONResponse(
         svc.registration_options(
@@ -219,6 +269,10 @@ def revoke_passkey(
     cred = _own_cred(db, user, cred_id)
     if cred is None:
         return _page(request, db, user, {'error': 'Passkey not found'}, 404)
+    if not _confirmed(request):
+        return redirect(
+            '/settings#passkeys', flash=f'{CONFIRM_FIRST}, then revoke it', request=request
+        )
     if passkey_count(db, user) <= 1:
         return _page(
             request,
@@ -321,24 +375,33 @@ def ntfy_prefs(
     db: Session = DB,
 ) -> Response:
     prefs = settings_for(db, user)
+    had_token = bool(prefs.ntfy_token)
     url, topic = ntfy.normalise(url, topic)
     if enabled or url:
         try:
             ntfy.validate_target(url, topic)
         except ntfy.NtfyError as exc:
             return _page(request, db, user, {'ntfy_error': str(exc)}, 400)
+    # A token is for the server it was made on: a new server, unless a token
+    # for it comes with it, gets none rather than the old one.
+    moved = url != prefs.ntfy_url
     prefs.ntfy_enabled = enabled
     prefs.ntfy_url = url
     prefs.ntfy_topic = topic
     if token.strip():
         prefs.ntfy_token = token.strip()
+    elif moved:
+        prefs.ntfy_token = ''
+    flash = 'Reminder settings saved'
+    if moved and not token.strip() and had_token:
+        flash += '. The access token was for the old server, so it was cleared'
     prefs.ntfy_bill_days = min(30, max(0, bill_days))
     prefs.ntfy_hour = min(23, max(0, hour))
     prefs.ntfy_bills_due = bills_due
     prefs.ntfy_overdue = overdue
     prefs.ntfy_low_balance = low_balance
     prefs.ntfy_payslips = payslips
-    return redirect('/settings', flash='Reminder settings saved', request=request)
+    return redirect('/settings', flash=flash, request=request)
 
 
 @router.post('/settings/ntfy/clear-token')
@@ -396,17 +459,19 @@ def toggle_amounts(
 ) -> Response:
     """Hide amounts or show them again on this device (D80). The page's script
     does this itself; this is for when it has not run."""
-    hide = request.cookies.get(HIDE_AMOUNTS) != '1'
+    settings = ctx(request).settings
+    name = settings.hide_amounts_cookie
+    hide = request.cookies.get(name) != '1'
     resp = redirect(local_path(back), request=request)
     if hide:
         resp.set_cookie(
-            HIDE_AMOUNTS,
+            name,
             '1',
             max_age=365 * 24 * 3600,
             path='/',
             samesite='lax',
-            secure=ctx(request).settings.cookie_secure,
+            secure=settings.cookie_secure,
         )
     else:
-        resp.delete_cookie(HIDE_AMOUNTS, path='/')
+        resp.delete_cookie(name, path='/', secure=settings.cookie_secure)
     return resp

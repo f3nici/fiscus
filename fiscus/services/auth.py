@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import logging
 import secrets
@@ -70,10 +72,25 @@ def start_session(
             method=method,
             ip=ip[:64],
             user_agent=ua[:255],
+            verified_at=now,
         )
     )
     audit.record(db, clock, 'login', actor_id=user.id, ip=ip, method=method)
     return token
+
+
+# How long a passkey proved lets a session add or revoke one (D88).
+CONFIRMED_FOR = timedelta(minutes=10)
+
+
+def confirmed(session: AuthSession | None, now: datetime) -> bool:
+    """Whether `session` proved a passkey recently enough to change them: a
+    session left signed in on a device someone else picks up has not."""
+    return (
+        session is not None
+        and session.verified_at is not None
+        and now - session.verified_at < CONFIRMED_FOR
+    )
 
 
 def end_sessions(db: Session, user: User, *, keep: AuthSession | None = None) -> int:
@@ -328,15 +345,33 @@ def save_credential(
     return cred
 
 
+# app_state key of the secret that decoy passkey ids are made with.
+DECOY_KEY = 'decoy_credential_key'
+
+
+def _decoy(db: Session, username: str) -> PublicKeyCredentialDescriptor:
+    """A passkey id for a username with none: made from the name and a key
+    kept here, so asking twice gives the same id, as for a real one, and the
+    answer does not tell whether the username exists."""
+    row = db.get(AppState, DECOY_KEY)
+    if row is None:
+        row = AppState(key=DECOY_KEY, value=secrets.token_hex(32))
+        db.add(row)
+        db.flush()
+    made = hmac.new(bytes.fromhex(row.value), username.encode(), hashlib.sha256).digest()
+    return PublicKeyCredentialDescriptor(
+        id=made, transports=[AuthenticatorTransport.HYBRID, AuthenticatorTransport.INTERNAL]
+    )
+
+
 def authentication_options(
     db: Session, settings: Settings, clock: Clock, username: str | None
 ) -> dict[str, Any]:
     _require_passkeys(settings)
     allow: list[PublicKeyCredentialDescriptor] = []
     if username:
-        user = db.execute(
-            select(User).where(User.username == username.strip().lower())
-        ).scalar_one_or_none()
+        name = username.strip().lower()
+        user = db.execute(select(User).where(User.username == name)).scalar_one_or_none()
         if user is not None and user.is_active:
             allow = [
                 PublicKeyCredentialDescriptor(
@@ -345,9 +380,8 @@ def authentication_options(
                 for c in user.credentials
             ]
         if not allow:
-            # Unknown or credential-less: answer with a plausible random id so
-            # the response does not reveal whether the username exists.
-            allow = [PublicKeyCredentialDescriptor(id=secrets.token_bytes(32))]
+            # Unknown or credential-less: answer as if it had a passkey.
+            allow = [_decoy(db, name)]
     opts = generate_authentication_options(
         rp_id=settings.rp_id,
         allow_credentials=allow,

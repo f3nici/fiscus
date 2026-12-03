@@ -6,7 +6,8 @@ installable as a PWA on phones. No external calls, no telemetry, no CDN.
 
 **Status: v1 complete.** Passkeys (user verification required, D60), the
 bootstrap link and CLI recovery links, other sessions ended by revoking a
-passkey or using a recovery link (D56);
+passkey or using a recovery link (D56), passkeys added or revoked only after
+proving one in the last ten minutes (D88);
 one person, with no users page, nothing shared and no password (D52);
 accounts with balances typed in and kept by day (D39), moved by bills and
 loan repayments marked paid, payslips, spending taken off the budget and
@@ -103,6 +104,8 @@ doc 10 wins.
   actions. No page shows it since D52.
 - **Passkeys refuse to run unless the origin is HTTPS** (localhost excepted).
   `Settings.passkeys_allowed` decides; the routes answer 503 otherwise.
+- **Adding or revoking a passkey needs a recent passkey** (D88):
+  `auth.confirmed`, set at sign-in or by Confirm it is you in Settings.
 - **A user cannot revoke their last passkey.** There is no password sign-in
   (D52), and `users` has no password columns since migration 0026.
 - **Setup links are single use, time-limited and stored as hashes.** A new

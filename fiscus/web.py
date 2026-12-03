@@ -15,6 +15,8 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session, sessionmaker
+from starlette.concurrency import run_in_threadpool
+from starlette.requests import HTTPConnection
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from fiscus import __version__, nav
@@ -69,21 +71,40 @@ class LoginRequired(Exception):
 
 # The most a request may send. Uploads are 10 MB a file; forty payslips at
 # once are rarely more than a few. A form is read before the route checks who
-# is signed in, so this is what keeps a stranger from filling memory or disk.
+# is signed in, so the limits below keep a stranger from filling memory or
+# disk: only someone signed in sends files, and anything else is a form or a
+# passkey's JSON, a few kilobytes at most.
 MAX_BODY = 64 * 1024 * 1024
+MAX_FORM = 1024 * 1024
+# Signing in and setup links are open to anyone, and take far less.
+MAX_SIGN_IN = 64 * 1024
+SIGN_IN_PATHS = ('/auth/', '/setup/')
+
+
+def _size(limit: int) -> str:
+    return f'{limit // 2**20} MB' if limit >= 2**20 else f'{limit // 2**10} KB'
 
 
 class BodyTooLarge(HTTPException):
-    def __init__(self) -> None:
+    def __init__(self, limit: int = MAX_BODY) -> None:
         super().__init__(
-            status_code=413, detail=f'That is more than {MAX_BODY // 2**20} MB to send at once.'
+            status_code=413, detail=f'That is more than {_size(limit)} to send at once.'
         )
 
 
+def body_limit(path: str, content_type: str, signed_in: bool) -> int:
+    """The most a request may send: files only from someone signed in."""
+    if path.startswith(SIGN_IN_PATHS):
+        return MAX_SIGN_IN
+    if content_type.startswith('multipart/form-data') and signed_in:
+        return MAX_BODY
+    return MAX_FORM
+
+
 class LimitBody:
-    """Refuses a request body over MAX_BODY: at the first read when its
-    Content-Length says so, else once that much has streamed in. Raised as
-    the body is read, so the answer is the usual error page."""
+    """Refuses a request body over its limit (`body_limit`): at the first
+    read when its Content-Length says so, else once that much has streamed
+    in. Raised as the body is read, so the answer is the usual error page."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -92,22 +113,45 @@ class LimitBody:
         if scope['type'] != 'http':
             await self.app(scope, receive, send)
             return
-        declared = dict(scope['headers']).get(b'content-length', b'')
-        limit = MAX_BODY
+        headers = dict(scope['headers'])
+        declared = headers.get(b'content-length', b'')
+        ctype = headers.get(b'content-type', b'').decode('latin-1').lower()
+        path = scope.get('path', '')
+        uploading = ctype.startswith('multipart/form-data') and not path.startswith(SIGN_IN_PATHS)
+        signed_in = uploading and await run_in_threadpool(_signed_in, HTTPConnection(scope))
+        limit = body_limit(path, ctype, signed_in)
         seen = 0
 
         async def limited() -> Message:
             nonlocal seen
             if declared.isdigit() and int(declared) > limit:
-                raise BodyTooLarge
+                raise BodyTooLarge(limit)
             message = await receive()
             if message['type'] == 'http.request':
                 seen += len(message.get('body', b''))
                 if seen > limit:
-                    raise BodyTooLarge
+                    raise BodyTooLarge(limit)
             return message
 
         await self.app(scope, limited, send)
+
+
+def _signed_in(conn: HTTPConnection) -> bool:
+    """Whether the request carries a live session, read without a lock."""
+    c: AppContext = conn.app.state.ctx
+    token = conn.cookies.get(c.settings.session_cookie)
+    if not token:
+        return False
+    now = utcnow_naive(c.clock)
+    with c.sessions() as db:
+        found = db.execute(
+            select(AuthSession.id).where(
+                AuthSession.token_hash == token_hash(token),
+                AuthSession.expires_at > now,
+                AuthSession.absolute_expires_at > now,
+            )
+        ).first()
+    return found is not None
 
 
 class RateLimited(Exception):
@@ -237,6 +281,9 @@ async def csrf_guard(request: Request) -> None:
     if not _origin_ok(request, settings):
         raise HTTPException(status_code=403, detail='Cross-origin request refused')
     expected = request.cookies.get(settings.csrf_cookie, '')
+    if not expected:
+        # Refused before a body is read for the token.
+        raise HTTPException(status_code=403, detail='Your form expired. Reload and try again.')
     sent = request.headers.get('x-csrf-token', '')
     if not sent:
         ctype = request.headers.get('content-type', '')
@@ -244,7 +291,7 @@ async def csrf_guard(request: Request) -> None:
             form = await request.form()
             value = form.get('csrf_token')
             sent = value if isinstance(value, str) else ''
-    if not expected or not sent or not same(expected, sent):
+    if not sent or not same(expected, sent):
         raise HTTPException(status_code=403, detail='Your form expired. Reload and try again.')
 
 
@@ -291,9 +338,9 @@ def make_templates() -> Jinja2Templates:
     return t
 
 
-# Hide amounts (D80): kept for the device, not the person, in a cookie the
-# page's script sets and the server reads, so a page comes already hidden.
-HIDE_AMOUNTS = 'fiscus_hide_amounts'
+# Hide amounts (D80) is kept for the device, not the person, in a cookie the
+# page's script sets and the server reads (`Settings.hide_amounts_cookie`), so
+# a page comes already hidden.
 
 
 def render(
@@ -313,17 +360,17 @@ def render(
         'csrf_token': getattr(request.state, 'csrf', ''),
         'today': c.clock.today(),
         'settings': c.settings,
-        'flash': unquote(request.cookies.get('fiscus_flash', '')),
+        'flash': unquote(request.cookies.get(c.settings.flash_cookie, '')),
         'path': request.url.path,
         'is_htmx': request.headers.get('hx-request') == 'true',
-        'hide_amounts': request.cookies.get(HIDE_AMOUNTS) == '1',
+        'hide_amounts': request.cookies.get(c.settings.hide_amounts_cookie) == '1',
     }
     data.update(context or {})
     resp = c.templates.TemplateResponse(
         request, template, data, status_code=status_code, headers=headers
     )
     if data['flash']:
-        resp.delete_cookie('fiscus_flash', path='/')
+        resp.delete_cookie(c.settings.flash_cookie, path='/', secure=c.settings.cookie_secure)
     return resp
 
 
@@ -347,7 +394,14 @@ def redirect(url: str, *, flash: str | None = None, request: Request | None = No
     else:
         resp = RedirectResponse(url, status_code=303)
     if flash:
+        settings = ctx(request).settings if request is not None else None
         resp.set_cookie(
-            'fiscus_flash', quote(flash[:300]), max_age=60, path='/', httponly=True, samesite='lax'
+            settings.flash_cookie if settings else 'fiscus_flash',
+            quote(flash[:300]),
+            max_age=60,
+            path='/',
+            httponly=True,
+            samesite='lax',
+            secure=settings.cookie_secure if settings else False,
         )
     return resp

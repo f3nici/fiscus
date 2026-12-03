@@ -7,7 +7,8 @@
   user verification (D60): a face, fingerprint, PIN or screen lock.
   Sign-in offers usernameless (conditional autofill and a button) and
   username-first. An unknown username gets a response the same shape as a
-  known one.
+  known one, and the same each time it is asked: its passkey id is made from
+  the name and a key kept in `app_state`, not drawn afresh.
 - **Challenges** are stored server-side by an opaque handle, last five minutes
   and are deleted on first use, success or not.
 - **Origin**: passkeys are refused (503) unless `FISCUS_ORIGIN` is HTTPS or
@@ -23,6 +24,10 @@
   and refuses to run with foreign keys on, which would cascade the rebuild's
   drop into every owned table.
 - **Last passkey**: cannot be revoked.
+- **Changing passkeys** asks for one first (D88): adding or revoking one
+  needs the session to have proved a passkey in the last ten minutes, at
+  sign-in or with Confirm it is you in Settings, so a device left signed in
+  is not enough to add a passkey of someone else's.
 - **Break-glass**: `python -m fiscus.cli recovery-link <user>` inside the
   container, audited. `remove-user` deletes a person and everything they own
   (database cascades), refuses the last person and the last admin, and is
@@ -37,6 +42,8 @@
   them by hand (D56).
 - Every request re-checks the user is active (no screen disables anyone since
   D52; a recovery link from the CLI re-enables).
+- The flash message and hide-amounts cookies are `__Host-` prefixed too, so
+  another site on a sibling subdomain cannot set them.
 - CSRF: a `__Host-` cookie, `SameSite=Strict`, compared in constant time with
   the form field or header, plus an `Origin`/`Referer` check, on every unsafe
   request.
@@ -48,11 +55,15 @@
   and `no-store` (JSON instead for a script's request); nothing is saved (the
   request's session rolls back).
 - Rate limits on `/auth/*` and `/setup/*` per IP and per username.
-- A request body over 64 MB is refused with 413 before it is read into
-  memory (D62).
+- A request body over its limit is refused with 413 before it is read into
+  memory (D62): 64 KB to `/auth/*` and `/setup/*`, 1 MB for a form or JSON,
+  and 64 MB for files, only from a live session (`web.body_limit`). The CSRF
+  cookie is checked before a form is read for its token.
 - Client IPs come from `X-Forwarded-For` only when the peer is in
   `FISCUS_TRUSTED_PROXIES`. Compose publishes the port on `127.0.0.1` by
-  default, so only the proxy on the same host reaches it (D61).
+  default, so only the proxy on the same host reaches it (D61). Its default,
+  every Docker network, should be narrowed to the proxy's address
+  (`docs/guide.md`).
 - Headers: strict CSP, `X-Frame-Options: DENY`, `nosniff`,
   `Referrer-Policy: same-origin`, HSTS over HTTPS, `no-store` on everything
   but static assets.

@@ -202,6 +202,30 @@ def test_ntfy_off_by_default_and_settings_validate(
         assert (prefs.ntfy_url, prefs.ntfy_topic) == ('https://ntfy.sh', 'fiscus-alex')
 
 
+def test_an_ntfy_token_stays_with_its_server(env: Env) -> None:
+    """A new server does not get the old one's access token."""
+    alex = env.user('alex')
+    client = env.login(alex)
+    home = {'enabled': 'true', 'url': 'http://192.168.1.20', 'topic': 'fiscus'}
+
+    def token() -> str:
+        with env.db() as db:
+            prefs = db.get(UserSettings, alex.id)
+            assert prefs is not None
+            return prefs.ntfy_token
+
+    client.post('/settings/ntfy', data=home | {'token': 'tk_home'})
+    # Saved again with the token box left empty, as the form shows it.
+    assert client.post('/settings/ntfy', data=home).status_code == 303
+    assert token() == 'tk_home'
+    moved = client.post('/settings/ntfy', data=home | {'url': 'http://192.168.1.30'})
+    assert 'was%20for%20the%20old%20server' in moved.headers['set-cookie']
+    assert token() == ''
+    # A new server with its own token keeps that one.
+    client.post('/settings/ntfy', data=home | {'token': 'tk_other'})
+    assert token() == 'tk_other'
+
+
 def test_reminders_sent_once_each(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
     alex = env.user('alex')
     client = env.login(alex)

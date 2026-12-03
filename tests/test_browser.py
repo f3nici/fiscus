@@ -20,6 +20,7 @@ from typing import Any
 
 import pytest
 import uvicorn
+from sqlalchemy import text
 
 from fiscus.app import create_app
 from fiscus.services import auth as auth_service
@@ -1143,3 +1144,50 @@ def test_long_lists_search_on_a_phone(server: tuple[str, Any], browser: Any) -> 
     page.wait_for_selector('[data-flash]:has-text("$12.50 off Dining out")', state='attached')
     assert errors == [], errors
     context.close()
+
+
+def test_confirming_before_passkeys_change(server: tuple[str, Any], browser: Any) -> None:
+    """A session that has not proved a passkey lately confirms with one before
+    it adds or revokes one (D88), through the browser's WebAuthn."""
+    base, ctx = server
+    with ctx.sessions() as db:
+        link = auth_service.ensure_bootstrap(db, ctx.settings, ctx.clock)
+        db.commit()
+    assert link is not None
+    context = browser.new_context(viewport={'width': 390, 'height': 844})
+    page = context.new_page()
+    errors: list[str] = []
+    page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    cdp = context.new_cdp_session(page)
+    cdp.send('WebAuthn.enable')
+    cdp.send(
+        'WebAuthn.addVirtualAuthenticator',
+        {
+            'options': {
+                'protocol': 'ctap2',
+                'transport': 'internal',
+                'hasResidentKey': True,
+                'hasUserVerification': True,
+                'isUserVerified': True,
+                'automaticPresenceSimulation': True,
+            }
+        },
+    )
+    page.goto(f'{base}/setup/{link.token}')
+    page.fill('#username', 'alex')
+    page.fill('#display_name', 'Alex')
+    page.click('[data-passkey-go]')
+    page.wait_for_url(f'{base}/')
+    # As a session left signed in for a while.
+    with ctx.sessions() as db:
+        db.execute(text('UPDATE sessions SET verified_at = NULL'))
+        db.commit()
+    page.goto(f'{base}/settings')
+    assert page.locator('[data-passkey-register]').count() == 0
+    page.click('[data-passkey-confirm] [data-passkey-go]')
+    page.wait_for_selector('[data-passkey-register] [data-passkey-go]')
+    assert page.url == f'{base}/settings#passkeys'
+    assert page.locator('[data-passkey-confirm]').count() == 0
+    context.close()
+    assert errors == [], errors
