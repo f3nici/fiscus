@@ -294,8 +294,8 @@ span.label > label { font: inherit; color: inherit; }
 /* ---------------------------------------------------------------- panels */
 
 .card { background: var(--surface); border-radius: var(--radius-card); border: none; padding: var(--card-pad); min-width: 0; }
-a.goal-card { display: block; color: inherit; text-decoration: none; transition: background-color 0.15s; }
-a.goal-card:hover { background: var(--hover); }
+a.bucket-card { display: block; color: inherit; text-decoration: none; transition: background-color 0.15s; }
+a.bucket-card:hover { background: var(--hover); }
 .card.tight { padding: 8px; }
 .card > h2, .card > h3, .card-head h2 { margin-bottom: 12px; }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }

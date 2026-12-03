@@ -27,11 +27,11 @@
   {% endcall %}
   {% if moves %}
     <div class="card mt">
-      <h2>Since {{ account.balance_updated_on | d }}{% call help('since', 'About what moved it') %}Bills and loan repayments marked paid, payslips, spending taken off the budget and money taken out of goals since you typed the balance in have moved it. Typing it in again starts afresh from what the bank shows.{% endcall %}</h2>
+      <h2>Since {{ account.balance_updated_on | d }}{% call help('since', 'About what moved it') %}Bills and loan repayments marked paid, payslips, spending taken off the budget and money taken out of buckets since you typed the balance in have moved it. Typing it in again starts afresh from what the bank shows.{% endcall %}</h2>
       <ul class="list">
         {% for t in moves %}
           <li>
-            <span class="grow"><span class="title">{{ t.description }}</span><span class="text-xs muted">{{ t.date | d }}{{ ' · bill paid' if t.bill_payment_id else ' · pay' if t.payslip_id else ' · spent' if t.budget_spend_id else ' · out of a goal' if t.goal_move_id else '' }}</span></span>
+            <span class="grow"><span class="title">{{ t.description }}</span><span class="text-xs muted">{{ t.date | d }}{{ ' · bill paid' if t.bill_payment_id else ' · pay' if t.payslip_id else ' · spent' if t.budget_spend_id else ' · out of a bucket' if t.goal_move_id else '' }}</span></span>
             {{ money_cell(t.amount_cents) }}
           </li>
         {% endfor %}
@@ -39,20 +39,20 @@
     </div>
   {% endif %}
   <div class="card mt">
-    <div class="row between"><h2 class="mb-0">What is in it</h2><a class="text-sm" href="/goals#new-goal">Add a goal</a></div>
+    <div class="row between"><h2 class="mb-0">What is in it</h2><a class="text-sm" href="/buckets#new-bucket">Add a bucket</a></div>
     {% if split %}
       <ul class="list">
         {% for v in split.views %}
           <li>
-            <a class="title grow" href="/goals/{{ v.goal.id }}">{{ v.goal.name }}{% if not v.goal.keep_aside %} <span class="text-xs muted">(counted as free)</span>{% endif %}</a>
+            <a class="title grow" href="/buckets/{{ v.goal.id }}">{{ v.goal.name }}{% if not v.goal.keep_aside %} <span class="text-xs muted">(counted as free)</span>{% endif %}</a>
             <span class="num">{{ v.held_cents | money }}</span>
           </li>
         {% endfor %}
         <li><span class="title grow">Unallocated</span><span class="num {{ 'neg' if split.unallocated_cents < 0 else '' }}">{{ split.unallocated_cents | money }}</span></li>
       </ul>
-      {% if split.unallocated_cents < 0 %}<p class="text-sm neg mt-sm">Your goals here add up to more than the account holds. Update the balance, or change what a goal holds.</p>{% endif %}
+      {% if split.unallocated_cents < 0 %}<p class="text-sm neg mt-sm">Your buckets here add up to more than the account holds. Update the balance, or change what a bucket holds.</p>{% endif %}
     {% else %}
-      <p class="muted text-sm">All of it is unallocated. Split it into goals (a trip, savings) to keep track of what each part is for.</p>
+      <p class="muted text-sm">All of it is unallocated. Split it into buckets (a trip, savings) to keep track of what each part is for.</p>
     {% endif %}
   </div>
 {% endblock %}

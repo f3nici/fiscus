@@ -226,7 +226,7 @@ def test_local_path_refuses_control_characters(target: str) -> None:
 def test_an_id_too_big_for_the_database_is_not_found(env: Env) -> None:
     client = env.login(env.user('alex'))
     huge = '99999999999999999999'
-    for path in (f'/goals/{huge}', f'/bills/{huge}', f'/accounts/{huge}', f'/loans/{huge}'):
+    for path in (f'/buckets/{huge}', f'/bills/{huge}', f'/accounts/{huge}', f'/loans/{huge}'):
         assert client.get(path).status_code == 404, path
     assert client.get(f'/pay?slip={huge}').status_code == 404
     assert client.post(f'/bills/{huge}/occurrence/2026-10-15/paid').status_code == 404
@@ -284,8 +284,8 @@ def test_ntfy_says_so_when_no_address_answers(monkeypatch: pytest.MonkeyPatch) -
 
 def test_a_negative_amount_already_saved_is_refused(env: Env) -> None:
     client = env.login(env.user('alex'))
-    resp = client.post('/goals', data={'name': 'Trip', 'target': '1000', 'saved': '-50'})
-    assert resp.status_code == 303 and resp.headers['location'] == '/goals'
+    resp = client.post('/buckets', data={'name': 'Trip', 'target': '1000', 'saved': '-50'})
+    assert resp.status_code == 303 and resp.headers['location'] == '/buckets'
     assert count(env, Goal) == 0
 
 

@@ -9,8 +9,8 @@
     </div>
     <div class="row head-actions">
       {% include "goals/_status.html" %}
-      <a class="btn btn-sm" href="/goals">All goals</a>
-      <button class="btn btn-sm" type="button" data-open="goal-edit-sheet">Edit</button>
+      <a class="btn btn-sm" href="/buckets">All buckets</a>
+      <button class="btn btn-sm" type="button" data-open="bucket-edit-sheet">Edit</button>
       {% if not goal.archived %}<button class="btn btn-primary fab" type="button" data-open="move-sheet">{{ icon('plus') }} Put in or take out</button>{% endif %}
     </div>
   </div>
@@ -34,11 +34,11 @@
       {% elif v.state == 'reached' %}
         <div class="value pos">Reached</div><span class="text-sm muted">Nothing more to put in</span>
       {% elif v.state == 'passed' %}
-        <div class="value">-</div><span class="text-sm muted">The date has passed. Move it, or mark the goal done.</span>
+        <div class="value">-</div><span class="text-sm muted">The date has passed. Move it, or mark the bucket done.</span>
       {% elif v.state == 'done' %}
-        <div class="value">-</div><span class="text-sm muted">Done. It holds nothing aside.</span>
+        <div class="value">-</div><span class="text-sm muted">Done. It keeps nothing aside.</span>
       {% else %}
-        <div class="value">-</div><span class="text-sm muted">Give it a target and a date for a monthly amount to put in.</span>
+        <div class="value">-</div><span class="text-sm muted">Give it a target and a date to see what to put in each month.</span>
       {% endif %}
     </div>
   </div>
@@ -47,7 +47,7 @@
     {% set gap = tax.set_aside_gap_cents %}
     <div class="card mt {{ 'alert-error' if gap < 0 else 'alert-ok' }}">
       <h2>Tax {{ tax.year.label }} {{ estimate() }}</h2>
-      <p class="mb-0">This goal is your tax money. You need about <strong>{{ tax.year_end_set_aside_cents | money }}</strong> by 30 June, or <strong>{{ tax.should_set_aside_cents | money }}</strong> by today saved evenly; you have <strong>{{ tax.set_aside_actual_cents | money }}</strong> set aside for tax.
+      <p class="mb-0">This bucket is your tax money. You need about <strong>{{ tax.year_end_set_aside_cents | money }}</strong> by 30 June, or <strong>{{ tax.should_set_aside_cents | money }}</strong> by today saved evenly; you have <strong>{{ tax.set_aside_actual_cents | money }}</strong> set aside for tax.
         {% if gap < 0 %}That is {{ (-gap) | money }} short.{% endif %}
         {% if tax.left_to_save_per_week_cents %}About <strong>{{ tax.left_to_save_per_week_cents | money }} a week</strong> gets you there.{% endif %}
         <a href="/tax">Tax</a></p>
@@ -56,9 +56,9 @@
 
   {% if not goal.archived %}
     {% call sheet('move-sheet', 'Put money in or take it out') %}
-    <form id="move" method="post" action="/goals/{{ goal.id }}/move">
+    <form id="move" method="post" action="/buckets/{{ goal.id }}/move">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <p class="muted text-xs">Putting money in marks it as set aside inside {{ account.name if account else 'your accounts' }}; it does not move between accounts. Taking it out is spending it (flights, say): it comes off {{ account.name if account else 'your spending account' }} too, until you next type that balance in. To free money without spending it, change Holds now below.</p>
+      <p class="muted text-xs">Putting money in marks it as set aside inside {{ account.name if account else 'your accounts' }}; nothing moves between accounts. Taking it out is spending it (flights, say): it comes off {{ account.name if account else 'your spending account' }} too, until you next type that balance in. To free money without spending it, change Holds now under Edit.</p>
       <div class="form-grid">
         <div class="field">
           <label class="label" for="move_direction">Direction</label>
@@ -97,8 +97,8 @@
     {% endcall %}
   {% endif %}
 
-  {% call sheet('goal-edit-sheet', 'Edit ' ~ goal.name) %}
-  <form id="goal-edit" method="post" action="/goals/{{ goal.id }}">
+  {% call sheet('bucket-edit-sheet', 'Edit ' ~ goal.name) %}
+  <form id="bucket-edit" method="post" action="/buckets/{{ goal.id }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <div class="form-grid">
       <div class="field">
@@ -127,7 +127,7 @@
             {% set other = saves_into.get(c.id) if c.goal_id != goal.id else None %}
             <label class="check"><input type="checkbox" name="category_id" value="{{ c.id }}" {{ 'checked' if c.goal_id == goal.id else '' }}> {{ c.name }}{% if other %} <span class="muted text-xs">(now saves into {{ other }})</span>{% endif %}</label>
           {% endfor %}
-          <small>Money put aside from these lines counts as spent on them and goes into this goal. Taking money out to pay a bill does not count again. A line saves into one goal, so ticking one here takes it from another.</small>
+          <small>Money put aside from these lines counts as spent on them and goes into this bucket. Taking money out to pay a bill does not count again. A line saves into one bucket, so ticking one here takes it from another.</small>
         </fieldset>
       {% endif %}
       <div class="field">
@@ -143,13 +143,13 @@
     <div class="sheet-actions"><button class="btn btn-primary" type="submit">Save</button></div>
   </form>
   <div class="row mt">
-    <form method="post" action="/goals/{{ goal.id }}/done">
+    <form method="post" action="/buckets/{{ goal.id }}/done">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <button class="btn" type="submit">{{ 'Reopen' if goal.archived else 'Mark done' }}</button>
     </form>
-    <form method="post" action="/goals/{{ goal.id }}/delete" data-confirm="Delete {{ goal.name }} and its history? This cannot be undone.">
+    <form method="post" action="/buckets/{{ goal.id }}/delete" data-confirm="Delete {{ goal.name }} and its history? This cannot be undone.">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <button class="btn btn-danger" type="submit">Delete goal</button>
+      <button class="btn btn-danger" type="submit">Delete bucket</button>
     </form>
   </div>
   {% endcall %}
@@ -164,7 +164,7 @@
             <span class="text-xs muted">{{ m.date | d('dm') }}{% if m.spend_id %} · spent from the budget{% endif %}</span>
           </span>
           <span class="num {{ 'neg' if m.amount_cents < 0 else '' }}">{{ m.amount_cents | money }}</span>
-          <form class="inline" method="post" action="/goals/{{ goal.id }}/moves/{{ m.id }}/delete" data-confirm="{{ 'Remove this entry? Its spend on the budget goes too.' if m.spend_id else 'Remove this entry?' }}">
+          <form class="inline" method="post" action="/buckets/{{ goal.id }}/moves/{{ m.id }}/delete" data-confirm="{{ 'Remove this entry? Its spend on the budget goes too.' if m.spend_id else 'Remove this entry?' }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <button class="btn btn-sm btn-icon" type="submit" aria-label="Remove">{{ icon('x') }}</button>
           </form>

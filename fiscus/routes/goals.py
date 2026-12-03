@@ -1,4 +1,6 @@
-"""Savings goals: money set aside inside an account for something."""
+"""Buckets: money set aside inside an account for something.
+
+Called goals in the code and the schema, and at /goals before D86."""
 
 from __future__ import annotations
 
@@ -7,7 +9,7 @@ from datetime import date, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import Response
+from fastapi.responses import RedirectResponse, Response
 from sqlalchemy.orm import Session
 
 from fiscus.clock import utcnow_naive
@@ -24,18 +26,18 @@ router = APIRouter()
 
 
 def _lines(db: Session, user: User) -> list[Category]:
-    """Categories a goal can be saved from: spending ones."""
+    """Categories a bucket can be saved from: spending ones."""
     return [c for c in ledger.categories(db, user) if not c.is_income and not c.is_transfer]
 
 
 def _back(back: str, goal: Goal | None = None) -> str:
-    for ok in ('/goals', '/budget', '/accounts'):
+    for ok in ('/buckets', '/budget', '/accounts'):
         if back.startswith(ok):
             return back
-    return f'/goals/{goal.id}' if goal else '/goals'
+    return f'/buckets/{goal.id}' if goal else '/buckets'
 
 
-@router.get('/goals')
+@router.get('/buckets')
 def list_goals(request: Request, user: User = Depends(current_user), db: Session = DB) -> Response:
     today = ctx(request).clock.today()
     accts = ledger.accounts(db, user)
@@ -54,7 +56,7 @@ def list_goals(request: Request, user: User = Depends(current_user), db: Session
     )
 
 
-@router.get('/goals/{goal_id}')
+@router.get('/buckets/{goal_id}')
 def show_goal(
     goal_id: int,
     request: Request,
@@ -98,7 +100,7 @@ def _fields(
 
 
 def _saves_into(db: Session, user: User) -> dict[int, str]:
-    """The open goal each budget line saves into, by name."""
+    """The open bucket each budget line saves into, by name."""
     return {cid: g.name for cid, g in service.by_category(db, user).items()}
 
 
@@ -115,7 +117,7 @@ def _chosen(db: Session, user: User, category_ids: list[int]) -> list[Category]:
     return out
 
 
-@router.post('/goals')
+@router.post('/buckets')
 def create_goal(
     request: Request,
     name: str = Form(...),
@@ -135,7 +137,7 @@ def create_goal(
         chosen = _chosen(db, user, category_id)
         saved_cents = money(saved, 'Already saved', allow_negative=False) if saved.strip() else 0
     except FormError as exc:
-        return redirect('/goals', flash=str(exc), request=request)
+        return redirect('/buckets', flash=str(exc), request=request)
     goal = Goal(
         user_id=user.id,
         name=clean,
@@ -155,10 +157,10 @@ def create_goal(
         service.move(
             db, c.clock, user, goal, saved_cents, start - timedelta(days=1), 'Already saved'
         )
-    return redirect(f'/goals/{goal.id}', flash=f'{clean} added', request=request)
+    return redirect(f'/buckets/{goal.id}', flash=f'{clean} added', request=request)
 
 
-@router.post('/goals/{goal_id}')
+@router.post('/buckets/{goal_id}')
 def save_goal(
     goal_id: int,
     request: Request,
@@ -180,7 +182,7 @@ def save_goal(
         chosen = _chosen(db, user, category_id)
         holds_cents = money(holds, 'Holds now', allow_negative=False) if holds.strip() else None
     except FormError as exc:
-        return redirect(f'/goals/{goal.id}', flash=str(exc), request=request)
+        return redirect(f'/buckets/{goal.id}', flash=str(exc), request=request)
     goal.name = clean
     goal.target_cents = cents
     goal.target_date = when
@@ -190,10 +192,10 @@ def save_goal(
     service.set_lines(db, user, goal, chosen)
     if holds_cents is not None:
         service.set_held(db, c.clock, user, goal, holds_cents, c.clock.today())
-    return redirect(f'/goals/{goal.id}', flash=f'{clean} saved', request=request)
+    return redirect(f'/buckets/{goal.id}', flash=f'{clean} saved', request=request)
 
 
-@router.post('/goals/{goal_id}/move')
+@router.post('/buckets/{goal_id}/move')
 def add_move(
     goal_id: int,
     request: Request,
@@ -208,7 +210,7 @@ def add_move(
     db: Session = DB,
 ) -> Response:
     goal = get_owned(db, Goal, goal_id, user)
-    # The line it is spent from: the one named, else the goal's only line.
+    # The line it is spent from: the one named, else the bucket's only line.
     saved_from = service.lines(db, user, goal)
     line = next((c for c in saved_from if c.id == category_id), None)
     if line is None and not category_id and len(saved_from) == 1:
@@ -248,7 +250,7 @@ def add_move(
     return redirect(target, flash=msg, request=request)
 
 
-@router.post('/goals/{goal_id}/moves/{move_id}/delete')
+@router.post('/buckets/{goal_id}/moves/{move_id}/delete')
 def delete_move(
     goal_id: int,
     move_id: int,
@@ -261,10 +263,10 @@ def delete_move(
     if row.goal_id != goal.id:
         raise HTTPException(status_code=404)
     service.remove_move(db, user, row)
-    return redirect(f'/goals/{goal.id}', flash='Entry removed', request=request)
+    return redirect(f'/buckets/{goal.id}', flash='Entry removed', request=request)
 
 
-@router.post('/goals/{goal_id}/done')
+@router.post('/buckets/{goal_id}/done')
 def toggle_done(
     goal_id: int,
     request: Request,
@@ -279,10 +281,10 @@ def toggle_done(
         if goal.archived
         else f'{goal.name} reopened'
     )
-    return redirect(f'/goals/{goal.id}', flash=msg, request=request)
+    return redirect(f'/buckets/{goal.id}', flash=msg, request=request)
 
 
-@router.post('/goals/{goal_id}/delete')
+@router.post('/buckets/{goal_id}/delete')
 def delete_goal(
     goal_id: int,
     request: Request,
@@ -291,4 +293,15 @@ def delete_goal(
 ) -> Response:
     goal = get_owned(db, Goal, goal_id, user)
     service.delete_goal(db, user, goal)
-    return redirect('/goals', flash=f'Deleted {goal.name}', request=request)
+    return redirect('/buckets', flash=f'Deleted {goal.name}', request=request)
+
+
+@router.api_route('/goals', methods=['GET', 'POST'], include_in_schema=False)
+@router.api_route('/goals/{rest:path}', methods=['GET', 'POST'], include_in_schema=False)
+def renamed(request: Request, rest: str = '') -> Response:
+    """Goals became buckets (D86). A bookmark, or a page left open across the
+    update, still lands; 308 keeps a form's POST a POST."""
+    url = '/buckets' + (f'/{rest}' if rest else '')
+    if request.url.query:
+        url += f'?{request.url.query}'
+    return RedirectResponse(url, status_code=308)

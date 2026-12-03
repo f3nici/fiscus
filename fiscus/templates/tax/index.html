@@ -20,10 +20,10 @@
   {% set gap = v.set_aside_gap_cents %}
   <div class="card {{ 'alert-error' if gap < 0 else 'alert-ok' }}">
     <h2>Set aside</h2>
-    <p>To have nothing to pay when you lodge, you need about <strong>{{ v.year_end_set_aside_cents | money }}</strong> saved by 30 June, from the projection below{% if v.projected.paid_cents %}, after the {{ v.projected.paid_cents | money }} paid with your BAS{% endif %}. Saved evenly, that is <strong>{{ v.should_set_aside_cents | money }}</strong> by today. You have <strong>{{ v.set_aside_actual_cents | money }}</strong> set aside for tax{% if v.goal %} ({{ v.goal_cents | money }} of it in your <a href="/goals/{{ v.goal.id }}">{{ v.goal.name }}</a> goal){% endif %}.</p>
+    <p>To have nothing to pay when you lodge, you need about <strong>{{ v.year_end_set_aside_cents | money }}</strong> saved by 30 June, from the projection below{% if v.projected.paid_cents %}, after the {{ v.projected.paid_cents | money }} paid with your BAS{% endif %}. Saved evenly, that is <strong>{{ v.should_set_aside_cents | money }}</strong> by today. You have <strong>{{ v.set_aside_actual_cents | money }}</strong> set aside for tax{% if v.goal %} ({{ v.goal_cents | money }} of it in your <a href="/buckets/{{ v.goal.id }}">{{ v.goal.name }}</a> bucket){% endif %}.</p>
     <p class="mb-0">{% if gap < 0 %}That is <strong>{{ (-gap) | money }} short</strong> today.{% else %}That covers it, with {{ gap | money }} to spare.{% endif %}
       {% if v.left_to_save_per_week_cents %}Putting away about <strong>{{ v.left_to_save_per_week_cents | money }} a week</strong> gets you there by 30 June.{% endif %}
-      {% if not v.set_aside_actual_cents and not v.goal %}Mark a <a href="/goals">goal</a> as your tax money, or an account as your tax set-aside on the <a href="/accounts">Accounts</a> page.{% endif %}</p>
+      {% if not v.set_aside_actual_cents and not v.goal %}Mark a <a href="/buckets">bucket</a> as your tax money, or an account as your tax set-aside on the <a href="/accounts">Accounts</a> page.{% endif %}</p>
   </div>
 
   <div class="card mt" id="bas">
@@ -59,13 +59,13 @@
         <div class="field"><label class="label" for="bas-paid-on">Paid on</label><input class="input" type="date" id="bas-paid-on" name="paid_on" required value="{{ e.date.isoformat() if e else today.isoformat() }}"></div>
         <div class="field"><label class="label" for="bas-from">Paid from</label>
           <select class="input" id="bas-from" name="paid_from">
-            {% if tax_goal %}<option value="goal" {{ 'selected' if paid_from == 'goal' else '' }}>Out of {{ tax_goal.name }}, your tax goal</option>{% endif %}
+            {% if tax_goal %}<option value="goal" {{ 'selected' if paid_from == 'goal' else '' }}>Out of {{ tax_goal.name }}, your tax bucket</option>{% endif %}
             {% for a in accounts %}<option value="account:{{ a.id }}" {{ 'selected' if paid_from == 'account:' ~ a.id else '' }}>From {{ a.name }}</option>{% endfor %}
             <option value="" {{ 'selected' if paid_from == '' else '' }}>Not through Fiscus (no balance moves)</option>
           </select>
         </div>
       </div>
-      <p class="muted text-xs">Out of your tax goal, it is taken out of the goal and comes off its account, so what you have set aside and what you owe both drop. From an account, it comes off that account until you next type its balance in.</p>
+      <p class="muted text-xs">Out of your tax bucket, it is taken out of the bucket and comes off its account, so what you have set aside and what you owe both drop. From an account, it comes off that account until you next type its balance in.</p>
       <div class="sheet-actions">
         <button class="btn btn-primary" type="submit">{{ 'Save' if e else 'Add payment' }}</button>
         {% if e %}<a class="btn" href="/tax#bas">Cancel</a>{% endif %}

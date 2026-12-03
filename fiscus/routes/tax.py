@@ -114,7 +114,7 @@ def _source(db: Session, user: User, value: str) -> tuple[Goal | None, Account |
     if value == 'goal':
         goal = goals.tax_goal(db, user)
         if goal is None:
-            raise FormError('Mark a goal as your tax money first, or choose an account')
+            raise FormError('Mark a bucket as your tax money first, or choose an account')
         return goal, None
     kind, _, aid = value.partition(':')
     if kind == 'account':

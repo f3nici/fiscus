@@ -43,7 +43,7 @@ SCREENS = (
     Screen('bills', '/bills', 'Bills', 'Bills', 'receipt'),
     Screen('pay', '/pay', 'Pay', 'Pay', 'cash'),
     Screen('budget', '/budget', 'Budget', 'Budget', 'pie'),
-    Screen('goals', '/goals', 'Goals', 'Goals', 'target'),
+    Screen('buckets', '/buckets', 'Buckets', 'Buckets', 'bucket'),
     Screen('forecast', '/forecast', 'Forecast', 'Forecast', 'chart', also=('/scenarios',)),
     Screen('loans', '/loans', 'Home loan', 'Loan', 'house'),
     Screen('tax', '/tax', 'Tax', 'Tax', 'percent'),
@@ -51,6 +51,8 @@ SCREENS = (
     Screen('settings', '/settings', 'Settings', 'Settings', 'cog', you=True),
 )
 BY_KEY = {s.key: s for s in SCREENS}
+# Keys a screen was saved under before it was renamed (D86).
+RENAMED = {'goals': 'buckets'}
 
 DEFAULT_TABS = ('home', 'calendar', 'budget', 'bills', 'accounts')
 FEWEST_TABS = 2
@@ -68,6 +70,7 @@ def changed(keys: tuple[str, ...], change: str) -> tuple[str, ...]:
     if change == 'reset':
         return DEFAULT_TABS
     verb, _, key = change.partition(':')
+    key = RENAMED.get(key, key)
     if key not in BY_KEY:
         raise TabsError('That is not a screen Fiscus has.')
     if verb in ('earlier', 'later'):
@@ -94,8 +97,10 @@ def stored(text: str) -> tuple[str, ...]:
         return DEFAULT_TABS
     keys: list[str] = []
     for k in saved:
-        if isinstance(k, str) and k in BY_KEY and k not in keys:
-            keys.append(k)
+        if isinstance(k, str):
+            k = RENAMED.get(k, k)
+            if k in BY_KEY and k not in keys:
+                keys.append(k)
     return tuple(keys[:MOST_TABS]) if len(keys) >= FEWEST_TABS else DEFAULT_TABS
 
 

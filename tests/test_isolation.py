@@ -185,7 +185,7 @@ def seeded(env: Env) -> tuple[CsrfClient, CsrfClient, Ids, User, User]:
             '/budget/spend', data={'category_id': str(cat.id), 'amount': '42', 'note': 'Bunnings'}
         )
         a.post(
-            '/goals',
+            '/buckets',
             data={
                 'name': 'Hokkaido trip',
                 'account_id': str(savings),
@@ -244,7 +244,7 @@ READS = [
     '/pay?payday={schedule}:2026-10-02',
     '/pay?payday=pay:{schedule}',
     '/bills/import/{staged}',
-    '/goals/{goal}',
+    '/buckets/{goal}',
     '/tax?payment={tax_payment}',
 ]
 
@@ -315,13 +315,13 @@ WRITES: list[tuple[str, dict[str, Any]]] = [
     ('/budget/groups/{group}/delete', {}),
     ('/budget', {'category_id': '0', 'new_category': 'x', 'amount': '1', 'group_id': '{group}'}),
     ('/accounts/{account}/balance', {'balance': '1'}),
-    ('/goals/{goal}', {'name': 'pwned'}),
-    ('/goals/{goal}/move', {'amount': '1'}),
-    ('/goals/{goal}/moves/{goal_move}/delete', {}),
-    ('/goals/{goal}/done', {}),
-    ('/goals/{goal}/delete', {}),
-    ('/goals', {'name': 'x', 'account_id': '{account}'}),
-    ('/goals', {'name': 'x', 'category_id': '{category}'}),
+    ('/buckets/{goal}', {'name': 'pwned'}),
+    ('/buckets/{goal}/move', {'amount': '1'}),
+    ('/buckets/{goal}/moves/{goal_move}/delete', {}),
+    ('/buckets/{goal}/done', {}),
+    ('/buckets/{goal}/delete', {}),
+    ('/buckets', {'name': 'x', 'account_id': '{account}'}),
+    ('/buckets', {'name': 'x', 'category_id': '{category}'}),
     ('/tax/payments/{tax_payment}', {'amount': '1', 'quarter': '2026-07-01'}),
     ('/tax/payments/{tax_payment}/delete', {}),
     (
@@ -372,7 +372,7 @@ def test_b_lists_show_none_of_a(seeded: tuple[CsrfClient, CsrfClient, Ids, User,
         f'/bills?category={ids.category}',
         '/tax',
         '/categories',
-        '/goals',
+        '/buckets',
     ]
     markers = [
         'Everyday',

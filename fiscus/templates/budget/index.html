@@ -46,7 +46,7 @@
         <div class="label">Free in accounts now</div>
         {% if current and has_accounts %}
           <div class="value {{ 'neg' if spendable - summary.to_spend_cents < 0 else 'pos' }}">{{ (spendable - summary.to_spend_cents) | money }}</div>
-          <span class="text-sm glue"><a href="/accounts">Update balances</a>{% call help('free-now', 'About free in accounts now') %}{{ spendable | money }} in accounts{% if in_goals %} (after {{ in_goals | money }} kept in <a href="/goals">goals</a>){% endif %}, less what is still to spend.{% endcall %}</span>
+          <span class="text-sm glue"><a href="/accounts">Update balances</a>{% call help('free-now', 'About free in accounts now') %}{{ spendable | money }} in accounts{% if in_goals %} (after {{ in_goals | money }} kept in <a href="/buckets">buckets</a>){% endif %}, less what is still to spend.{% endcall %}</span>
         {% elif has_accounts %}
           <div class="value">-</div><span class="text-sm muted">Shown for the current budget month</span>
         {% else %}
@@ -62,7 +62,7 @@
 
   <div class="card mt" id="lines">
     <div class="row lines-head">
-      <h2 class="grow">{% call titled('Budget lines', 'lines', 'How budget lines work') %}A category's budget is the whole amount. Bills in it do not add to it: when you tick one as paid on the <a href="/bills">Bills</a> page, it comes off the budget as spent. The forecast spends what is budgeted beyond the bills, since the bills are forecast from their own dates.<span class="p">For something paid every few months or once a year (rego, insurance), choose how often. Its monthly share is saved up and what you spend comes out of that, so the month you pay it is not over budget. What it holds counts as still to spend, so it is never free in your accounts. Set what it holds with Saved now, or, when a bill in the year ahead would find it short, Set saved to puts in just enough to have every bill on its due date.</span><span class="p">Saving for something, like a holiday? Put it in a <a href="/goals">goal</a>: what a goal holds comes off what is free in your accounts, not out of the budget. A goal can also save from budget lines (utilities, yearly bills): a Put aside button on each line then spends from it and puts the money in the goal at once.</span>{% endcall %}</h2>
+      <h2 class="grow">{% call titled('Budget lines', 'lines', 'How budget lines work') %}A category's budget is the whole amount. Bills in it do not add to it: when you tick one as paid on the <a href="/bills">Bills</a> page, it comes off the budget as spent. The forecast spends what is budgeted beyond the bills, since the bills are forecast from their own dates.<span class="p">For something paid every few months or once a year (rego, insurance), choose how often. Its monthly share is saved up and what you spend comes out of that, so the month you pay it is not over budget. What it holds counts as still to spend, so it is never free in your accounts. Set what it holds with Saved now, or, when a bill in the year ahead would find it short, Set saved to puts in just enough to have every bill on its due date.</span><span class="p">Saving for something, like a holiday? Put it in a <a href="/buckets">bucket</a>: what a bucket holds comes off what is free in your accounts, not out of the budget. A bucket can also save from budget lines (utilities, yearly bills): a Put aside button on each line then spends from it and drops the money into the bucket at once.</span>{% endcall %}</h2>
       {% if groups %}
         {% set any_open = groups | rejectattr('collapsed') | list %}
         <form class="inline" method="post" action="/budget/groups/fold">
@@ -214,8 +214,8 @@
                 {% if r.category.id in doubled %}<div class="text-xs neg">Your home loan repayments are already in the budget. Remove this line so they are not counted twice.</div>{% endif %}
                 {% set g = goal_for.get(r.category.id) %}
                 {% if g %}
-                  <div class="text-xs muted">Saved into <a href="/goals/{{ g.id }}">{{ g.name }}</a>, holding {{ goal_held.get(g.id, 0) | money }}</div>
-                  <form method="post" action="/goals/{{ g.id }}/move" class="row mt-sm put-aside">
+                  <div class="text-xs muted">Saved into <a href="/buckets/{{ g.id }}">{{ g.name }}</a>, holding {{ goal_held.get(g.id, 0) | money }}</div>
+                  <form method="post" action="/buckets/{{ g.id }}/move" class="row mt-sm put-aside">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <input type="hidden" name="back" value="{{ back }}#line-{{ r.category.id }}">
                     <input type="hidden" name="as_spent" value="true">

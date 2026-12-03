@@ -138,7 +138,7 @@ def test_passkey_signup_browse_and_offline(server: tuple[str, Any], browser: Any
         '/settings',
         '/tax',
         '/bills/import',
-        '/goals',
+        '/buckets',
     ]:
         page.goto(f'{base}{path}')
         page.wait_for_load_state('networkidle')
@@ -259,29 +259,29 @@ def test_passkey_signup_browse_and_offline(server: tuple[str, Any], browser: Any
     page.wait_for_selector('tfoot th:has-text("$2,400.00")')
 
     # A goal inside the account, put into from the goal.
-    page.goto(f'{base}/goals')
-    page.click('button[data-open="goal-sheet"]')
-    page.fill('#goal_name', 'Japan trip')
-    page.select_option('#goal_account', label='Everyday')
-    page.fill('#goal_target', '1200')
-    page.fill('#goal_date', '2027-09-30')
-    page.click('#new-goal button[type=submit]')
-    page.wait_for_url(f'{base}/goals/*')
+    page.goto(f'{base}/buckets')
+    page.click('button[data-open="bucket-sheet"]')
+    page.fill('#bucket_name', 'Japan trip')
+    page.select_option('#bucket_account', label='Everyday')
+    page.fill('#bucket_target', '1200')
+    page.fill('#bucket_date', '2027-09-30')
+    page.click('#new-bucket button[type=submit]')
+    page.wait_for_url(f'{base}/buckets/*')
     page.click('button[data-open="move-sheet"]')
     page.fill('#move_amount', '100')
     page.click('form[action$="/move"] button[type=submit]')
     page.wait_for_selector('[data-flash], .toast', state='attached')
-    page.click('button[data-open="goal-edit-sheet"]')
-    page.check('form[action^="/goals/"]:has(#holds) input[name=is_tax]')
-    page.click('form[action^="/goals/"]:has(#holds) button[type=submit]')
+    page.click('button[data-open="bucket-edit-sheet"]')
+    page.check('form[action^="/buckets/"]:has(#holds) input[name=is_tax]')
+    page.click('form[action^="/buckets/"]:has(#holds) button[type=submit]')
     page.wait_for_selector('h1 .pill:has-text("Tax")')
     page.goto(f'{base}/tax')
-    assert 'in your Japan trip goal' in page.inner_text('main')
+    assert 'in your Japan trip bucket' in page.inner_text('main')
     # Saved from a budget line: Put aside spends it and fills the goal at once.
     page.go_back()
-    page.click('button[data-open="goal-edit-sheet"]')
+    page.click('button[data-open="bucket-edit-sheet"]')
     page.check('form:has(#holds) label.check:has-text("Car rego") input')
-    page.click('form[action^="/goals/"]:has(#holds) button[type=submit]')
+    page.click('form[action^="/buckets/"]:has(#holds) button[type=submit]')
     page.wait_for_selector('h1 .pill:has-text("Tax")')
     page.goto(f'{base}/budget')
     page.fill('.put-aside input[name=amount]', '50')
@@ -390,7 +390,16 @@ def test_passkey_signup_browse_and_offline(server: tuple[str, Any], browser: Any
     assert 'Unallocated $2,250.00' in page.inner_text('main table')
 
     # Narrow screen: nothing scrolls sideways, the page or a table in it.
-    for path in ['/', '/budget', '/bills', '/accounts', '/calendar', '/forecast', '/pay', '/goals']:
+    for path in [
+        '/',
+        '/budget',
+        '/bills',
+        '/accounts',
+        '/calendar',
+        '/forecast',
+        '/pay',
+        '/buckets',
+    ]:
         page.goto(f'{base}{path}')
         wide = page.evaluate("""() => {
             const out = [];
@@ -874,7 +883,7 @@ def test_bas_payment_on_a_phone(server: tuple[str, Any], browser: Any) -> None:
     acct = post('/accounts', {'name': 'ANZ', 'type': 'offset', 'opening_balance': '9000'})
     acct_id = acct.rsplit('/', 1)[1]
     post(
-        '/goals',
+        '/buckets',
         {
             'name': 'FFC Tax',
             'account_id': acct_id,
@@ -893,7 +902,7 @@ def test_bas_payment_on_a_phone(server: tuple[str, Any], browser: Any) -> None:
     assert page.evaluate(fits)
     if shots:
         page.locator('#bas').screenshot(path=f'{shots}/bas.png')
-    page.goto(f'{base}/goals')
+    page.goto(f'{base}/buckets')
     assert '$1,650.00' in page.content()
     assert errors == [], errors
     context.close()
