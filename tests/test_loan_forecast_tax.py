@@ -21,6 +21,7 @@ from fiscus.domain.forecast import (
     still_to_spend,
     trend,
 )
+from fiscus.money import round_div
 
 # ---------------------------------------------------------------------- loan
 
@@ -96,6 +97,27 @@ def test_rate_change_reprices_over_the_remaining_term() -> None:
     assert remaining == 359
     assert sim.payment == L.repayment(sim.balance, Decimal('7'), 359, 12)
     assert sim.payment > 2_997_75
+
+
+def test_a_rate_change_on_a_repayment_day_counts_that_repayment() -> None:
+    """That day's repayment is at the new amount, so it is one of those the
+    loan is repriced over: as for a change the day before."""
+
+    def repriced(on: date) -> tuple[int, date | None]:
+        s = spec(rates=[(date(2026, 1, 15), Decimal('6')), (on, Decimal('7'))])
+        sim = L.LoanSim(s)
+        day = s.start_date
+        while day <= on:
+            day += timedelta(days=1)
+            sim.repayments_due(day)
+            sim.end_of_day(day, 0)
+        return sim.payment, L.project_payoff(s, s.start_date, lambda _d: 0).paid_off
+
+    # 15 Mar 2026 to 15 Jan 2056 is 359 repayments either way, so the loan
+    # ends on its term, not a month early.
+    on_the_day = repriced(date(2026, 3, 15))
+    assert on_the_day == repriced(date(2026, 3, 14))
+    assert on_the_day[1] == date(2056, 1, 15)
 
 
 def test_rate_change_before_the_balance_date_reprices_from_that_balance() -> None:
@@ -370,6 +392,29 @@ def test_offset_interest_in_the_forecast() -> None:
     assert r.loans[1][idx] == 400_000_00 - L.LoanSim(loan).payment + 1_038_90 + 908_55
 
 
+def test_an_overdrawn_offset_account_adds_nothing_to_the_loan() -> None:
+    """Each offset account takes its own credit off the loan, as the loan
+    page has it: one overdrawn does not cancel another's."""
+    assert L.offset_of({2: 5_000_00, 3: -3_000_00}, (2, 3)) == 5_000_00
+    loan = spec(
+        balance_cents=400_000_00,
+        balance_date=date(2026, 10, 1),
+        offset_account_ids=(2,),
+        account_id=1,
+    )
+    one = run(base_input(loans=[loan], days=45))
+    both = run(
+        base_input(
+            loans=[spec(**{**loan.__dict__, 'offset_account_ids': (2, 3)})],
+            days=45,
+            balances={1: 1_000_00, 2: 5_000_00, 3: -3_000_00},
+            account_names={1: 'Everyday', 2: 'Savings', 3: 'Card'},
+            account_types={1: 'transaction', 2: 'savings', 3: 'offset'},
+        )
+    )
+    assert both.loans[1] == one.loans[1]
+
+
 def test_scenarios_do_not_touch_the_base_input() -> None:
     inp = base_input(flows=[Flow(date(2026, 10, 2), 1, 2_000_00, 'pay', 'Salary', 1)])
     before = run(inp)
@@ -467,6 +512,15 @@ def test_scenario_rate_change_and_extra_repayment() -> None:
     assert extra.accounts[2][-1] == base.accounts[2][-1] - 10_000_00
 
 
+def test_an_extra_repayment_with_no_account_to_come_from_is_not_made() -> None:
+    loan = spec(balance_cents=400_000_00, balance_date=date(2026, 10, 1), account_id=None)
+    inp = base_input(loans=[loan], days=60)
+    extra = {'loan_id': 1, 'date': '2026-10-20', 'amount_cents': 10_000_00, 'account_id': None}
+    after = run(apply_scenario(inp, [('extra_repayment', extra)]))
+    before = run(inp)
+    assert after.loans == before.loans and after.accounts == before.accounts
+
+
 def test_scenario_rate_and_pay_changes_take_over_in_date_order() -> None:
     # Scenarios compared together (D69): a later change takes over from its
     # date, whichever scenario came first.
@@ -551,6 +605,26 @@ def test_fy_bounds() -> None:
 )
 def test_income_tax_2026_27(fy: tax.TaxYear, income: int, expected: int) -> None:
     assert tax.income_tax(fy, income * 100) == expected
+
+
+def test_the_low_income_tax_offset_comes_off_income_tax_only(fy: tax.TaxYear) -> None:
+    # 40,000: 3,270 income tax less 575 offset, plus 800 Medicare (D87).
+    est = tax.estimate(fy, 40_000_00)
+    assert (est.income_tax_cents, est.offset_cents, est.medicare_cents) == (
+        3_270_00,
+        575_00,
+        800_00,
+    )
+    assert est.total_cents == 3_270_00 - 575_00 + 800_00
+    # Never more than the income tax, and never off the levy.
+    low = tax.estimate(fy, 20_000_00)
+    assert (low.income_tax_cents, low.offset_cents, low.total_cents) == (270_00, 270_00, 0)
+    assert tax.estimate(fy, 70_000_00).offset_cents == 0
+    # Year to date is a share of the year's, offset included.
+    year = tax.position(fy, 40_000_00, 0, 0)
+    half = tax.share_of(year, 20_000_00, 0)
+    assert half.total.offset_cents == 287_50
+    assert half.total.total_cents == round_div(est.total_cents, 2)
 
 
 def test_lito_and_medicare(fy: tax.TaxYear) -> None:

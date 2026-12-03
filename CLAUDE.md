@@ -27,7 +27,8 @@ turned off staying off (D46, D47, D50, D51); the budget (each line its
 bills plus an estimate on top, D64; a line's entries in its Edit panel,
 moved or changed there, D72; day-to-day spending against last month to the
 same day, D80; twelve budget months side by side with each line's pace, D81);
-bill import; bills' yearly total (D82); the tax estimate, each job taxed on its own figures (D38),
+bill import; bills' yearly total (D82); the tax estimate, each job taxed on its own figures (D38)
+and the low income tax offset in (D87),
 less tax paid with a BAS, counted in its quarter's year (D75); the
 dashboard; every amount hidden on a device at a tap (D80); ntfy reminders through ntfy.sh or a server of the person's own
 (D53), payslips to put in among them; backups, downloaded from Settings;

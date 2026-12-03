@@ -22,7 +22,7 @@ from fractions import Fraction
 from typing import Any
 
 from fiscus.domain import recurrence
-from fiscus.domain.loan import LoanSim, LoanSpec
+from fiscus.domain.loan import LoanSim, LoanSpec, offset_of
 from fiscus.domain.pay import spread
 from fiscus.money import round_div
 
@@ -218,7 +218,7 @@ def run(inp: ForecastInput) -> ForecastResult:
     series: dict[int, list[int]] = {a: [balances.get(a, 0)] for a in inp.account_names}
     combined = [sum(balances.values())]
     sims = [
-        LoanSim(spec, opening_offset_cents=sum(balances.get(a, 0) for a in spec.offset_account_ids))
+        LoanSim(spec, opening_offset_cents=offset_of(balances, spec.offset_account_ids))
         for spec in inp.loans
     ]
     # Roll each loan from the day its balance was known up to today, without
@@ -250,7 +250,7 @@ def run(inp: ForecastInput) -> ForecastResult:
                 carry[acct] -= whole
                 balances[acct] = balances.get(acct, 0) + whole
         for sim in sims:
-            offset = sum(balances.get(a, 0) for a in sim.spec.offset_account_ids)
+            offset = offset_of(balances, sim.spec.offset_account_ids)
             sim.end_of_day(day, offset)
             loan_series[sim.spec.id].append(max(sim.balance, 0))
         for acct in series:

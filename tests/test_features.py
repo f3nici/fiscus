@@ -176,6 +176,47 @@ def test_loan_page_shows_repayment_offset_savings_and_payoff(env: Env) -> None:
     assert '6.35% from 1 Nov 2026' in page and '6% from 10 Jul 2024' in page
 
 
+def test_a_loan_balance_cannot_be_as_at_a_day_still_to_come(env: Env) -> None:
+    a, _alex, acct = setup_household(env)
+    form = {
+        'name': 'Mortgage',
+        'principal': '600000',
+        'start_date': '2024-07-10',
+        'term_years': '30',
+        'initial_rate': '6.0',
+        'balance': '560000',
+        'balance_date': '2026-10-02',
+        'repayment_account_id': str(acct),
+    }
+    resp = a.post('/loans', data=form)
+    assert resp.status_code == 400
+    assert 'The balance is as at a day still to come' in resp.text
+    with env.db() as db:
+        assert db.execute(select(Loan)).first() is None
+    assert a.post('/loans', data=form | {'balance_date': '2026-10-01'}).status_code == 303
+
+
+def test_an_extra_repayment_needs_an_account_to_come_from(env: Env) -> None:
+    a, _alex, acct = setup_household(env)
+    form = {
+        'name': 'Mortgage',
+        'principal': '600000',
+        'start_date': '2024-07-10',
+        'initial_rate': '6.0',
+        'balance': '560000',
+        'balance_date': '2026-10-01',
+    }
+    loan = int(a.post('/loans', data=form).headers['location'].rsplit('/', 1)[1])
+    scenario = a.post('/scenarios', data={'name': 'Pay it down'}).headers['location']
+    extra = {'kind': 'extra_repayment', 'loan_id': str(loan), 'date': '2026-11-01'}
+    resp = a.post(f'{scenario}/adjustments', data=extra | {'amount': '10000'})
+    assert 'Choose%20the%20account%20it%20comes%20from' in resp.headers['set-cookie']
+    with env.db() as db:
+        assert db.execute(select(ScenarioAdjustment)).first() is None
+    resp = a.post(f'{scenario}/adjustments', data=extra | {'amount': '10000', 'account_id': acct})
+    assert 'Change%20added' in resp.headers['set-cookie']
+
+
 def test_backdated_rate_change_reprices_the_repayment(env: Env) -> None:
     a, _alex, acct = setup_household(env)
     resp = a.post(
@@ -1539,10 +1580,11 @@ def test_tax_page_estimates_and_set_aside(env: Env) -> None:
     # Each figure is labelled an estimate; the paragraph saying so is gone.
     assert 'Tax 2026-27' in page and 'Estimate' in page and 'not tax advice' not in page
     assert 'Income (gross)' in page and 'Sole trader' not in page and 'Business' not in page
-    assert 'Low income tax offset' not in page
-    # Taxable 20,000: (20,000 - 18,200) x 15 % = 270, no Medicare, no LITO:
-    # 270 against 4,000 withheld, a refund of 3,730.
-    assert 'Estimated refund' in page and '$3,730.00' in page
+    # Taxable 20,000 for the year: (20,000 - 18,200) x 15 % = 270, all of it
+    # offset by the low income tax offset (D87), no Medicare: 4,000 withheld
+    # is all refunded.
+    assert 'Low income tax offset</span><span class="num">-$270.00' in page
+    assert 'Estimated refund' in page and '$4,000.00' in page
     # Nothing owing so far: set-aside more than covers it.
     assert 'That covers it' in page
 
@@ -1861,6 +1903,17 @@ def test_offset_savings_use_the_balance_known_on_each_day(env: Env) -> None:
     assert s.saved_month_from is None
     page = a.get(f'/loans/{loan_id}').text
     assert "since 1 Sep, when the offset's balance was first entered" in page
+    # A second offset account, overdrawn, takes nothing off the first's saving.
+    resp = a.post('/accounts', data={'name': 'Spare', 'type': 'offset', 'balance': '-5000'})
+    spare = int(resp.headers['location'].rsplit('/', 1)[1])
+    a.post(f'/loans/{loan_id}/offsets', data={'account_id': str(spare)})
+    with env.db() as db:
+        u = db.get(User, alex.id)
+        loan = db.get(Loan, loan_id)
+        assert u is not None and loan is not None
+        again = loan_service.summarise(db, u, loan, date(2026, 10, 1))
+    assert again.offset_balance_cents == 30_000_00
+    assert again.saved_month_cents == s.saved_month_cents
 
 
 def test_an_overdue_bill_shows_on_the_dashboard_budget_and_agenda(env: Env) -> None:

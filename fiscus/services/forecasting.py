@@ -25,7 +25,7 @@ from fiscus.domain.forecast import (
     run,
 )
 from fiscus.domain.forecast import still_to_spend as _still_to_spend
-from fiscus.domain.loan import repayments
+from fiscus.domain.loan import offset_of, repayments
 from fiscus.models import (
     Account,
     BillPayment,
@@ -314,7 +314,7 @@ def still_to_spend(db: Session, user: User, today: date, days: int) -> list[int]
     due = [(first, r.day, r.cents) for r in loans.due(db, user, today)]
     for loan in db.execute(owned(Loan, user)).scalars():
         spec = loans.loan_spec(db, loan)
-        offset = sum(max(0, balances.get(a, 0)) for a in spec.offset_account_ids)
+        offset = offset_of(balances, spec.offset_account_ids)
         due.extend((d, d, c) for d, c in repayments(spec, first, last, offset))
     return _still_to_spend(today, days, budgeting.start_day(db, user), lines, due)
 

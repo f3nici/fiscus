@@ -94,6 +94,7 @@
       <li><span>Deductions</span><span class="num">-{{ p.deductions_cents | money }}</span></li>
       <li><strong>Taxable income</strong><strong class="num">{{ p.total.taxable_cents | money }}</strong></li>
       <li><span>Income tax</span><span class="num">{{ p.total.income_tax_cents | money }}</span></li>
+      {% if p.total.offset_cents %}<li><span>Low income tax offset</span><span class="num">-{{ p.total.offset_cents | money }}</span></li>{% endif %}
       <li><span>Medicare levy</span><span class="num">{{ p.total.medicare_cents | money }}</span></li>
       <li><strong>Total tax</strong><strong class="num">{{ p.total.total_cents | money }}</strong></li>
       <li><span>Already withheld</span><span class="num">-{{ p.withheld_cents | money }}</span></li>
