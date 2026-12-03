@@ -10,11 +10,12 @@ from __future__ import annotations
 import asyncio
 import logging
 import shutil
+from pathlib import Path
 
 from sqlalchemy import delete, select
 
 from fiscus.clock import utcnow_naive
-from fiscus.models import AuthChallenge, AuthSession, User
+from fiscus.models import AuthChallenge, AuthSession, Import, User
 from fiscus.services import backup, reminders
 from fiscus.web import AppContext
 
@@ -26,6 +27,12 @@ def housekeeping(c: AppContext) -> None:
     with c.sessions() as db:
         db.execute(delete(AuthChallenge).where(AuthChallenge.expires_at <= now))
         db.execute(delete(AuthSession).where(AuthSession.expires_at <= now))
+        # Bank statements staged by imports from before D37 that nobody
+        # finished. The row names its file, a bare name in the upload folder.
+        for imp in db.execute(select(Import).where(Import.stored_path != '')).scalars():
+            if Path(imp.stored_path).name == imp.stored_path:
+                (c.settings.upload_dir / imp.stored_path).unlink(missing_ok=True)
+            imp.stored_path = ''
         db.commit()
     # Budget and bill files staged for a preview nobody finished.
     cutoff = c.clock.now().timestamp() - 86400

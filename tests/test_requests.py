@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, event, func, select
 from sqlalchemy.orm import Session
 
 from fiscus.clock import utcnow_naive
@@ -347,3 +347,25 @@ def test_turning_a_chart_line_off_keeps_the_forecast_cache(env: Env) -> None:
     assert version() == before
     a.post('/settings/forecast', data={'low_balance': '100', 'forecast_months': '12'})
     assert version() > before
+
+
+def test_a_page_reads_the_settings_once(env: Env) -> None:
+    """The identity map holds rows weakly, so settings_for read the row again
+    each time it was dropped: 26 times on the budget."""
+    a = env.login(env.user('alex'))
+    a.post('/budget', data={'new_category': 'Groceries', 'amount': '600'})
+    reads: list[str] = []
+
+    def seen(conn: Any, cursor: Any, statement: str, *rest: Any) -> None:
+        if 'FROM user_settings' in statement:
+            reads.append(statement)
+
+    engine = env.ctx.engine
+    event.listen(engine, 'before_cursor_execute', seen)
+    try:
+        for page in ('/budget', '/', '/forecast', '/calendar'):
+            reads.clear()
+            assert a.get(page).status_code == 200
+            assert len(reads) <= 1, (page, len(reads))
+    finally:
+        event.remove(engine, 'before_cursor_execute', seen)

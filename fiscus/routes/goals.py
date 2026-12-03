@@ -270,7 +270,8 @@ def add_move(
             on = f' on {day.strftime("%d %b")}' if day != c.clock.today() else ''
             return redirect(
                 target,
-                flash=f'{goal.name} {verb} {fmt(max(0, held))}{on}, so that is the most to take out',
+                flash=f'{goal.name} {verb} {fmt(max(0, held))}{on}, '
+                'so that is the most to take out',
                 request=request,
             )
         today = c.clock.today()

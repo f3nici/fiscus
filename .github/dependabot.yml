@@ -1,8 +1,18 @@
-# Workflow actions are pinned to commit SHAs, which do not move with fixes.
-# This proposes the new SHA each month; nothing else is updated by it.
+# Workflow actions and the base image are pinned to digests, which do not
+# move with fixes. This proposes the new ones each month. Python packages are
+# checked by pip-audit in CI instead: their lock is made by uv from
+# pyproject.toml, which Dependabot would not keep in step.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+    ignore:
+      # A new Python is a change of its own, not a monthly bump.
+      - dependency-name: python
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']

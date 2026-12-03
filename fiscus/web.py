@@ -27,6 +27,7 @@ from fiscus.models import AuthSession, User, UserSettings
 from fiscus.money import fmt, fmt_plain, fmt_short
 from fiscus.security.ratelimit import RateLimiter
 from fiscus.security.tokens import new_token, same, token_hash
+from fiscus.services import users
 
 TEMPLATE_DIR = Path(__file__).parent / 'templates'
 UNSAFE = frozenset({'POST', 'PUT', 'PATCH', 'DELETE'})
@@ -242,7 +243,7 @@ def optional_user(request: Request, db: Session = DB) -> User | None:
     if found is None:
         return None
     request.state.user = found[1]
-    request.state.user_view = user_view(found[1], db.get(UserSettings, found[1].id))
+    request.state.user_view = user_view(found[1], users.stored_settings(db, found[1].id))
     request.state.auth_session = found[0]
     return found[1]
 

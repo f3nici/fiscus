@@ -74,7 +74,8 @@
   for an id too big to be a row.
 - Bill and budget import files are staged under random names in
   `/data/uploads`, size-capped, with the owner's id in the name, checked
-  against it; they are deleted on apply or after a day.
+  against it; they are deleted on apply or after a day. A statement staged by
+  an import from before D37 and never finished is deleted by housekeeping.
 - XLSX files are size-checked before unzipping and parsed through defusedxml
   (no entity expansion); only cached cell values are read, nothing is executed.
 - Payslip PDFs are size-checked (10 MB, 100 pages), parsed off the event loop
@@ -90,3 +91,10 @@
   Messages carry bill and employer names, dates and amounts only.
 - Backups contain every row in the database: the admin's only (Settings,
   Backups; 404 for anyone else), audited.
+
+## Supply chain
+
+- Python packages install from hashed lockfiles, and CI checks the locked
+  packages for known vulnerabilities (pip-audit) on every push and release.
+- Workflow actions and the base image are pinned by digest; Dependabot
+  proposes new ones monthly. Checkouts keep no git credentials.

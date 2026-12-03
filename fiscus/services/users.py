@@ -87,10 +87,21 @@ def passkey_count(db: Session, user: User) -> int:
     )
 
 
+def stored_settings(db: Session, user_id: int) -> UserSettings | None:
+    """A person's settings row, if there is one. The identity map holds rows
+    weakly, so it is held for the session too: the next call finds it there
+    rather than reading it again."""
+    s = db.get(UserSettings, user_id)
+    if s is not None:
+        db.info.setdefault('user_settings', {})[user_id] = s
+    return s
+
+
 def settings_for(db: Session, user: User) -> UserSettings:
-    s = db.get(UserSettings, user.id)
+    s = stored_settings(db, user.id)
     if s is None:
         s = UserSettings(user_id=user.id)
         db.add(s)
         db.flush()
+        db.info.setdefault('user_settings', {})[user.id] = s
     return s

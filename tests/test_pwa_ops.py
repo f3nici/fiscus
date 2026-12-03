@@ -16,7 +16,8 @@ import pytest
 from sqlalchemy import select
 
 from fiscus import __version__, jobs
-from fiscus.models import NotificationLog, UserSettings
+from fiscus.clock import utcnow_naive
+from fiscus.models import Import, NotificationLog, UserSettings
 from fiscus.routes.pwa import shell_assets
 from fiscus.services import backup, ntfy, reminders
 from tests.conftest import Env
@@ -429,6 +430,32 @@ def test_housekeeping_removes_stale_uploads(env: Env) -> None:
         os.utime(f, (old, old))
     jobs.housekeeping(env.ctx)
     assert not any(env.ctx.settings.upload_dir.iterdir())
+
+
+def test_housekeeping_removes_statements_left_from_old_imports(env: Env) -> None:
+    """Imports from before D37 kept a statement on disk until the preview was
+    finished; one never finished kept it for good."""
+    alex = env.user('alex')
+    account = make_account(env.login(alex))
+    uploads = env.ctx.settings.upload_dir
+    (uploads / 'a1b2.csv').write_bytes(b'statement')
+    (uploads / 'keep.txt').write_bytes(b'not named by an import')
+    with env.db() as db:
+        for stored in ('a1b2.csv', '../keep.txt'):
+            db.add(
+                Import(
+                    user_id=alex.id,
+                    account_id=account,
+                    file_name='statement.csv',
+                    stored_path=stored,
+                    created_at=utcnow_naive(env.clock),
+                )
+            )
+        db.commit()
+    jobs.housekeeping(env.ctx)
+    assert sorted(f.name for f in uploads.iterdir()) == ['keep.txt']
+    with env.db() as db:
+        assert set(db.execute(select(Import.stored_path)).scalars()) == {''}
 
 
 def test_housekeeping_removes_a_download_cut_short(env: Env) -> None:
