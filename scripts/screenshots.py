@@ -1,6 +1,6 @@
 """Seed a demo household and capture the README screenshots with Chromium.
 
-    python scripts/screenshots.py
+    PYTHONPATH=. python scripts/screenshots.py
 
 Writes docs/screenshots/*.png. Everything in them is made up. The data goes in
 through the app's own forms, on a fixed clock, so the figures are what a real
@@ -36,15 +36,21 @@ OUT = ROOT / 'docs' / 'screenshots'
 TODAY = datetime(2026, 10, 16, 2, 0, tzinfo=UTC)  # Friday 16 October, 10:00 in Perth
 
 DESKTOP = {'width': 1280, 'height': 800}
+# The dashboard down to its chart.
+TALL = {'width': 1280, 'height': 1000}
 PHONE = {'width': 390, 'height': 844}
-# (file, path, viewport, element scrolled to the top first)
+# (file, path, viewport, element scrolled to the top first, colour scheme)
 SHOTS = [
-    ('dashboard.png', '/', DESKTOP, ''),
-    ('budget.png', '/budget', DESKTOP, '#lines'),
-    ('forecast.png', '/forecast', DESKTOP, ''),
-    ('calendar.png', '/calendar', PHONE, ''),
-    ('bills.png', '/bills', PHONE, ''),
-    ('loan.png', '/loans', PHONE, ''),
+    ('dashboard.png', '/', TALL, '', 'light'),
+    ('dashboard-dark.png', '/', TALL, '', 'dark'),
+    ('budget.png', '/budget', DESKTOP, '#lines', 'light'),
+    ('forecast.png', '/forecast', DESKTOP, '', 'light'),
+    ('phone-dashboard.png', '/', PHONE, '', 'light'),
+    ('calendar.png', '/calendar', PHONE, '', 'light'),
+    ('buckets.png', '/buckets', PHONE, '', 'light'),
+    ('loan.png', '/loans', PHONE, '', 'dark'),
+    ('pay.png', '/pay', PHONE, '', 'dark'),
+    ('tax.png', '/tax', PHONE, '', 'dark'),
 ]
 # Balances as typed in from the banking app, so the offset has a history.
 BALANCES = [
@@ -118,9 +124,9 @@ def seed(app: Any, clock: Clock, base: str) -> str:
         name='Harbourline Freight',
         frequency='fortnightly',
         anchor_date='2026-07-02',
-        net='3260',
-        gross='4200',
-        tax_withheld='940',
+        net='3980',
+        gross='5400',
+        tax_withheld='1420',
         account_id=everyday,
     )
     with ctx.sessions() as db:
@@ -131,13 +137,33 @@ def seed(app: Any, clock: Clock, base: str) -> str:
             '/payslips',
             date=payday.isoformat(),
             source='Harbourline Freight',
-            gross='4200',
-            tax_withheld='940',
-            net='3260',
+            gross='5400',
+            tax_withheld='1420',
+            net='3980',
             account_id='0',
             payday=f'{sid}:{payday.isoformat()}',
         )
         payday += timedelta(days=14)
+    # A side business: irregular pay with nothing withheld, so the tax money matters.
+    f.post(
+        '/pay/schedules',
+        name='Saltbush Studio',
+        frequency='irregular',
+        anchor_date='2026-07-01',
+        net='1500',
+        account_id=everyday,
+    )
+    with ctx.sessions() as db:
+        studio = db.execute(
+            select(PaySchedule.id).where(PaySchedule.name == 'Saltbush Studio')
+        ).scalar_one()
+    for on, net in (
+        ('2026-07-20', '1350'),
+        ('2026-08-18', '1720'),
+        ('2026-09-22', '1480'),
+        ('2026-10-09', '1600'),
+    ):
+        f.post('/payslips', date=on, gross='', tax_withheld='', net=net, payday=f'pay:{studio}')
 
     bills = [
         ('Phone', '55', 'monthly', '2026-10-05', 'Utilities'),
@@ -212,7 +238,7 @@ def seed(app: Any, clock: Clock, base: str) -> str:
     )
     f.post(f'/loans/{loan}/offsets', account_id=offset)
     f.post(
-        '/goals',
+        '/buckets',
         name='Japan trip',
         account_id=savings,
         target='6000',
@@ -221,14 +247,25 @@ def seed(app: Any, clock: Clock, base: str) -> str:
         keep_aside='true',
     )
     f.post(
-        '/goals',
+        '/buckets',
         name='Emergency fund',
         account_id=offset,
         target='15000',
         saved='12000',
         keep_aside='true',
     )
-    f.post('/goals', name='Tax', account_id=savings, saved='260', keep_aside='true', is_tax='true')
+    f.post(
+        '/buckets',
+        name='Christmas',
+        account_id=savings,
+        target='800',
+        target_date='2026-12-18',
+        saved='450',
+        keep_aside='true',
+    )
+    f.post(
+        '/buckets', name='Tax', account_id=savings, saved='1950', keep_aside='true', is_tax='true'
+    )
     f.post('/tax/deductions', amount='1850')
     # Typed in last, as from the banking app today: it holds everything before.
     balances(TODAYS)
@@ -260,13 +297,14 @@ def main() -> None:
     errors: list[str] = []
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=exe) if exe else p.chromium.launch()
-        for name, path, viewport, top in SHOTS:
+        for name, path, viewport, top, scheme in SHOTS:
             phone = viewport is PHONE
             context = browser.new_context(
                 viewport=viewport,
                 device_scale_factor=2 if phone else 1,
                 is_mobile=phone,
                 has_touch=phone,
+                color_scheme=scheme,  # type: ignore[arg-type]
             )
             context.add_cookies([{'name': settings.session_cookie, 'value': token, 'url': base}])
             page = context.new_page()

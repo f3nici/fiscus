@@ -1,70 +1,151 @@
+<p align="center">
+  <img src="fiscus/static/icons/icon-192.png" width="96" height="96" alt="">
+</p>
+
 <h1 align="center">Fiscus</h1>
 
 <p align="center">
-  <strong>Self-hosted personal finance for an Australian household.</strong><br>
-  Budget, bills, pay, home loan, forecast and tax in one place, on your own server and on your phone.
+  <strong>Know what is free to spend.</strong><br>
+  Self-hosted money for an Australian household: budget, bills, pay, buckets,<br>
+  home loan, forecast and tax, on your own server and in your pocket.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/python-3.12-3776ab" alt="Python 3.12">
+  <img src="https://img.shields.io/docker/v/f3nici/fiscus?sort=semver&label=release&color=1d4ed8" alt="Latest release">
   <img src="https://img.shields.io/badge/runs%20on-Docker-2496ed" alt="Runs on Docker">
   <img src="https://img.shields.io/badge/sign%20in-passkeys-14b8a6" alt="Passkeys">
+  <img src="https://img.shields.io/badge/made%20for-Australia-f59e0b" alt="Made for Australia">
   <img src="https://img.shields.io/badge/licence-PolyForm%20Noncommercial-555" alt="Licence: PolyForm Noncommercial">
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/dashboard.png" alt="The dashboard: balances, unbudgeted money, tax set aside, offset savings, the next three months and the next 14 days">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#what-it-does">What it does</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="docs/guide.md">Guide</a>
 </p>
 
-## Features
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-dark.png">
+  <img src="docs/screenshots/dashboard.png" alt="The dashboard: free to spend, every account, unbudgeted money, tax set aside, what the offset saved, the next 14 days with the balance after each, free to spend over three months, and what is left in each budget line">
+</picture>
 
-- **A budget you keep by hand.** The month starts on payday. Take spending off
-  as you go, save up for yearly costs a month at a time, and pay bills out of
-  their budget lines. See how this month compares with the last, and a year of
-  months side by side.
-- **Bills on a calendar**, with due-soon and overdue reminders, marked paid in
-  a tap.
-- **Accounts as your bank shows them.** Type balances in from your banking app;
-  bills, pay and spending move them in between. Savings goals live inside your
-  real accounts.
-- **Pay and payslips**, typed in or read from PDFs, each matched to its payday.
-- **A forecast** up to 24 months ahead, with its trend, what is free to spend
-  and what-if scenarios.
-- **Home loan with offset**: repayments, interest saved and the payoff date.
-- **A tax estimate** for the financial year, against what you have set aside.
-- **Private by design.** One container and one SQLite file. Passkey sign-in, no
-  telemetry, and no outside calls unless you turn on reminders through
-  [ntfy](https://ntfy.sh). One tap blurs every amount when someone is looking
-  over your shoulder.
+## Why Fiscus
 
-Forecast and tax figures are estimates from your own data, not financial or
-tax advice.
+Most budgeting apps want your bank login, a subscription, or both. Fiscus wants
+neither. It runs in one container on your own server, keeps everything in one
+SQLite file, and never phones home.
+
+You type your balances in from your banking app now and then. Between times,
+bills, pay, loan repayments and spending move them for you, and Fiscus opens
+on one number: **what is free to spend** once the bills, the budget and your
+buckets have had their share.
+
+It is built for the way an Australian household runs:
+
+- Pay that comes weekly, fortnightly, monthly, or whenever your own business
+  is paid.
+- A financial year to 30 June, ATO resident rates, the Medicare levy and PAYG
+  instalments paid with your BAS.
+- A home loan with an offset account, repaid weekly, fortnightly or monthly.
+- Rego, council rates and insurance saved up a month at a time, so the month
+  they fall due is not over budget.
+
+## What it does
+
+**🏠 Dashboard.** Free to spend first, then overdue bills, balances, what is
+left in each budget line, the next 14 days with the balance after each, your
+tax position and what the offset saved.
+
+**🥧 A budget you keep by hand.** The month starts on payday. Take spending off
+as you go, right from the dashboard, and it comes off the account you paid
+from. Each line is its bills plus an estimate on top. Group lines,
+put them in your own order, save up for yearly costs, and see day-to-day
+spending against last month to the same day. A year of months side by side
+shows where it all goes. Already budget in Excel? Import the spreadsheet.
+
+**🪣 Buckets.** Money set aside inside your real accounts: a trip, a rainy-day
+fund, the next car. It stays where it is (an offset keeps saving you interest)
+but stops counting as free to spend. Give one a target and a date and it says
+what to put in each month. Mark one as your tax money, or fill one straight
+from budget lines with a Put aside button.
+
+**🧾 Bills and the calendar.** Every recurring cost in one place, weekly to
+yearly, with due-soon and overdue states, marked paid in a tap. A bill that
+varies (power, water) expects the average of its last three. The calendar
+shows bills, paydays and loan repayments with the forecast balance at the
+foot of each day. Import bills from CSV or JSON.
+
+**💵 Pay and payslips.** Pay schedules and payslips, typed in or read from PDFs
+(up to 40 at once), each matched to its payday. Irregular pay from your own
+business expects a typical month; pay that changes with the seasons can
+expect the same month last year.
+
+**📈 Forecast.** Every account, day by day, up to 24 months ahead, with its
+trend and what is free to spend. Try what-ifs (a pay rise, a new bill, a rate
+change, an extra repayment) side by side without touching your real data.
+
+**🏡 Home loan and offset.** Repayments, rate changes, interest saved this
+month and this financial year, and the payoff date with and without the
+offset.
+
+**🧮 Tax estimate.** The financial year projected to 30 June, each job taxed on
+its own figures, less deductions and BAS payments, against what you have set
+aside.
+
+**🔔 Reminders.** Optional pushes through [ntfy](https://ntfy.sh) (or your own
+ntfy server) for bills due soon, overdue bills, low balances and paydays
+missing a payslip.
+
+**🔒 Private by design.** Passkey sign-in (Face ID, a fingerprint, Windows
+Hello or a security key) and no passwords. No bank feeds, telemetry, CDN or
+outside calls, except ntfy if you turn it on. One tap blurs every amount when
+someone is looking over your shoulder.
+
+**📱 Made for your phone.** Install it to your home screen. Choose your own
+bottom tabs, light or dark as your phone is set, and forms that slide up from
+the bottom.
+
+Forecast and tax figures are estimates from your own data, labelled as such,
+and not financial or tax advice.
 
 ## Screenshots
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/budget.png" alt="Budget lines in groups, with what is left, spent and budgeted"></td>
-    <td width="50%"><img src="docs/screenshots/forecast.png" alt="The forecast chart for the next 12 months with trend lines"></td>
+    <td width="50%"><img src="docs/screenshots/budget.png" alt="Budget lines in groups, with what is left, spent and budgeted, and yearly costs saved up"></td>
+    <td width="50%"><img src="docs/screenshots/forecast.png" alt="The forecast chart for the next 12 months, every account and free to spend, with trend lines"></td>
   </tr>
   <tr>
-    <td align="center"><sub>Budget lines, grouped, with yearly costs saved up</sub></td>
+    <td align="center"><sub>The budget: lines in groups, yearly costs saved up</sub></td>
     <td align="center"><sub>A year ahead, with the trend and what is free to spend</sub></td>
   </tr>
 </table>
 
 <table>
   <tr>
-    <td width="33%"><img src="docs/screenshots/calendar.png" alt="The calendar's month view on a phone"></td>
-    <td width="33%"><img src="docs/screenshots/bills.png" alt="The bills list on a phone"></td>
-    <td width="33%"><img src="docs/screenshots/loan.png" alt="The home loan page on a phone"></td>
+    <td width="33%"><img src="docs/screenshots/phone-dashboard.png" alt="The dashboard on a phone, with bottom tabs"></td>
+    <td width="33%"><img src="docs/screenshots/calendar.png" alt="The calendar's month view on a phone, with the forecast balance on each day"></td>
+    <td width="33%"><img src="docs/screenshots/buckets.png" alt="Buckets on a phone: Christmas, a Japan trip, an emergency fund and the tax money"></td>
   </tr>
   <tr>
+    <td align="center"><sub>Free to spend, at a glance</sub></td>
     <td align="center"><sub>Bills and paydays, with the balance each day</sub></td>
-    <td align="center"><sub>Every recurring cost in one place</sub></td>
+    <td align="center"><sub>Buckets inside your real accounts</sub></td>
+  </tr>
+  <tr>
+    <td width="33%"><img src="docs/screenshots/pay.png" alt="Pay schedules and payslips on a phone, in dark mode"></td>
+    <td width="33%"><img src="docs/screenshots/loan.png" alt="The home loan page on a phone, in dark mode"></td>
+    <td width="33%"><img src="docs/screenshots/tax.png" alt="The tax estimate on a phone, in dark mode"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Pay and payslips</sub></td>
     <td align="center"><sub>What the offset saves</sub></td>
+    <td align="center"><sub>Tax to set aside, by 30 June</sub></td>
   </tr>
 </table>
+
+<sub>Everything in these screenshots is made up.</sub>
 
 ## Quick start
 
@@ -75,7 +156,7 @@ Passkeys and the installable app only work over HTTPS.
 mkdir fiscus && cd fiscus
 curl -O https://raw.githubusercontent.com/f3nici/fiscus/main/docker-compose.yml
 curl -o .env https://raw.githubusercontent.com/f3nici/fiscus/main/.env.example
-# In .env, set FISCUS_BASE_URL
+# In .env, set FISCUS_BASE_URL to the HTTPS address you will open it at
 docker compose up -d
 docker compose logs fiscus   # prints a one-time setup link
 ```
@@ -84,8 +165,21 @@ Open the setup link on your phone, choose a username and create a passkey.
 Then add Fiscus to your home screen: **Share, Add to Home Screen** in Safari,
 or **Install app** in Chrome.
 
-The [guide](docs/guide.md) covers Dockge, the reverse proxy, importing a
-budget or bills, reminders and every setting.
+The [guide](docs/guide.md) covers Dockge, the reverse proxy, every setting,
+and the image tags (`latest` for releases, `beta` for what is on `main`).
+
+### Your first ten minutes
+
+1. **Accounts.** Add your everyday, offset and savings accounts, and type in
+   what your banking app shows.
+2. **Pay.** Add a pay schedule, then drop in your recent payslip PDFs.
+3. **Bills.** Add your recurring costs, or import them from a file.
+4. **Budget.** Pick the day your budget month starts (payday works well) and
+   give each line an amount, or import your spreadsheet.
+5. **Buckets.** Split your savings into what they are for.
+
+From then on: take spending off as it happens, mark bills paid, and type your
+balances in whenever you check the bank.
 
 ## Backups and recovery
 
@@ -108,9 +202,9 @@ FISCUS_DATA_DIR=./data FISCUS_BASE_URL=http://localhost:8000 python -m fiscus
 pytest
 ```
 
-Python 3.12, FastAPI, SQLAlchemy on SQLite, and Jinja2 with HTMX. The design
-notes are in [`docs/`](docs), and [`CLAUDE.md`](CLAUDE.md) lists the rules the
-tests hold.
+Python 3.12, FastAPI, SQLAlchemy on SQLite, and Jinja2 with HTMX. No frontend
+build step and no JavaScript framework. The design notes are in [`docs/`](docs), and
+[`CLAUDE.md`](CLAUDE.md) lists the rules the tests hold.
 
 ## Licence
 
