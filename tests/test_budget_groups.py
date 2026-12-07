@@ -169,7 +169,9 @@ def test_a_budget_line_can_be_renamed(env: Env) -> None:
         '/budget', data={'category_id': str(cid), 'name': ' Weekly shop ', 'amount': '650'}
     )
     assert resp.status_code == 303
-    assert unquote(resp.cookies['fiscus_flash']).startswith('Food shop renamed to Weekly shop.')
+    assert unquote(resp.cookies['__Host-fiscus-flash']).startswith(
+        'Food shop renamed to Weekly shop.'
+    )
     assert resp.headers['location'] == f'/budget#line-{cid}'
     page = a.get('/budget').text
     with env.db() as db:
@@ -185,7 +187,7 @@ def test_a_budget_line_can_be_renamed(env: Env) -> None:
 
     # Another category's name, in any case, is refused and nothing changes.
     resp = a.post('/budget', data={'category_id': str(cid), 'name': 'petrol money', 'amount': '1'})
-    assert unquote(resp.cookies['fiscus_flash']) == 'Petrol money is already a budget line'
+    assert unquote(resp.cookies['__Host-fiscus-flash']) == 'Petrol money is already a budget line'
     with env.db() as db:
         cat = db.get(Category, cid)
         assert cat is not None and cat.name == 'WEEKLY SHOP'
@@ -207,7 +209,7 @@ def test_a_line_can_take_the_name_of_one_no_longer_in_the_budget(env: Env) -> No
     a.post(f'/budget/{old}/remove')
 
     resp = a.post('/budget', data={'category_id': str(new), 'name': 'groceries', 'amount': '500'})
-    assert unquote(resp.cookies['fiscus_flash']).startswith('Food renamed to groceries.')
+    assert unquote(resp.cookies['__Host-fiscus-flash']).startswith('Food renamed to groceries.')
     with env.db() as db:
         assert db.get(Category, new).name == 'groceries'  # type: ignore[union-attr]
         # The old one keeps its spending, under a name out of the way.

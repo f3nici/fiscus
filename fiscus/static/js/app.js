@@ -70,8 +70,10 @@
   }
   function hideAmounts(on) {
     document.documentElement.classList.toggle('hide-amounts', on);
-    const secure = window.location.protocol === 'https:' ? '; Secure' : '';
-    document.cookie = 'fiscus_hide_amounts=' + (on ? '1; Max-Age=31536000' : '; Max-Age=0') + '; Path=/; SameSite=Lax' + secure;
+    // As Settings.hide_amounts_cookie names it: prefixed over HTTPS.
+    const https = window.location.protocol === 'https:';
+    const name = https ? '__Host-fiscus-hide-amounts' : 'fiscus_hide_amounts';
+    document.cookie = name + '=' + (on ? '1; Max-Age=31536000' : '; Max-Age=0') + '; Path=/; SameSite=Lax' + (https ? '; Secure' : '');
     document.querySelectorAll('form[data-amounts] [aria-pressed]').forEach((b) => b.setAttribute('aria-pressed', String(on)));
     document.dispatchEvent(new CustomEvent('fiscus:amounts', { detail: { hidden: on } }));
   }

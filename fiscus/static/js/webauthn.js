@@ -1,6 +1,7 @@
 /*
  * Passkey ceremonies: sign in (usernameless, username-first and autofill),
- * first registration from a setup link, and adding another passkey.
+ * first registration from a setup link, adding another passkey, and
+ * confirming it is the person before passkeys change (D88).
  *
  * Every navigator.credentials call starts from a click, which iOS requires
  * inside an installed web app.
@@ -38,7 +39,11 @@
     });
     let data = {};
     try { data = await res.json(); } catch (e) { data = {}; }
-    if (!res.ok) throw new Error(data.error || 'Something went wrong (' + res.status + ')');
+    if (!res.ok) {
+      const err = new Error(data.error || 'Something went wrong (' + res.status + ')');
+      err.confirm = !!data.confirm;
+      throw err;
+    }
     return data;
   }
 
@@ -141,6 +146,18 @@
     window.location.href = done.redirect || '/';
   }
 
+  // Proving a passkey this session has, before one is added or revoked (D88).
+  async function confirmIt(root) {
+    const start = await post(root.getAttribute('data-start'), {});
+    const cred = await navigator.credentials.get({ publicKey: requestOptions(start.options) });
+    const done = await post(root.getAttribute('data-finish'), { handle: start.handle, credential: assertionJSON(cred) });
+    // Back to this page with only a new #hash would not load it again.
+    const to = new URL(done.redirect || '/settings', window.location.href);
+    const samePage = to.pathname === window.location.pathname && to.search === window.location.search;
+    window.location.href = to.href;
+    if (samePage) window.location.reload();
+  }
+
   function supported() {
     return !!(window.PublicKeyCredential && navigator.credentials);
   }
@@ -201,12 +218,42 @@
         try {
           await register(el, el.getAttribute('data-start'), el.getAttribute('data-finish'), extra);
         } catch (err) {
+          if (err.confirm) {
+            // The ten minutes ran out with the page open: load it again,
+            // which asks to confirm (D88).
+            window.location.hash = 'passkeys';
+            window.location.reload();
+            return;
+          }
           say(el, friendly(err));
           btn.disabled = false;
         }
       });
       const nameInput = el.querySelector('[name="passkey_name"]');
       if (nameInput && !nameInput.value) nameInput.value = defaultName();
+    });
+
+    root.querySelectorAll('[data-passkey-confirm]').forEach((el) => {
+      if (el.dataset.bound) return;
+      el.dataset.bound = '1';
+      const btn = el.querySelector('[data-passkey-go]');
+      if (!btn) return;
+      if (!supported()) {
+        say(el, 'This browser does not support passkeys.');
+        btn.disabled = true;
+        return;
+      }
+      btn.addEventListener('click', async (e) => {
+        e.preventDefault();
+        say(el, '');
+        btn.disabled = true;
+        try {
+          await confirmIt(el);
+        } catch (err) {
+          say(el, friendly(err));
+          btn.disabled = false;
+        }
+      });
     });
   }
 

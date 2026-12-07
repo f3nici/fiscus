@@ -6,8 +6,11 @@
   credential (`residentKey: required`), and registration and sign-in require
   user verification (D60): a face, fingerprint, PIN or screen lock.
   Sign-in offers usernameless (conditional autofill and a button) and
-  username-first. An unknown username gets a response the same shape as a
-  known one.
+  username-first. An unknown username gets one passkey id, the same each time
+  it is asked: it is made from the name and a key kept in `app_state`, not
+  drawn afresh. A known username lists each of its passkeys with the
+  transports it gave, so one with several, or with a security key, can
+  still be told apart. The name alone signs nobody in.
 - **Challenges** are stored server-side by an opaque handle, last five minutes
   and are deleted on first use, success or not.
 - **Origin**: passkeys are refused (503) unless `FISCUS_ORIGIN` is HTTPS or
@@ -23,6 +26,10 @@
   and refuses to run with foreign keys on, which would cascade the rebuild's
   drop into every owned table.
 - **Last passkey**: cannot be revoked.
+- **Changing passkeys** asks for one first (D88): adding or revoking one
+  needs the session to have proved a passkey in the last ten minutes, at
+  sign-in or with Confirm it is you in Settings, so a device left signed in
+  is not enough to add a passkey of someone else's.
 - **Break-glass**: `python -m fiscus.cli recovery-link <user>` inside the
   container, audited. `remove-user` deletes a person and everything they own
   (database cascades), refuses the last person and the last admin, and is
@@ -37,6 +44,8 @@
   them by hand (D56).
 - Every request re-checks the user is active (no screen disables anyone since
   D52; a recovery link from the CLI re-enables).
+- The flash message and hide-amounts cookies are `__Host-` prefixed too, so
+  another site on a sibling subdomain cannot set them.
 - CSRF: a `__Host-` cookie, `SameSite=Strict`, compared in constant time with
   the form field or header, plus an `Origin`/`Referer` check, on every unsafe
   request.
@@ -48,11 +57,15 @@
   and `no-store` (JSON instead for a script's request); nothing is saved (the
   request's session rolls back).
 - Rate limits on `/auth/*` and `/setup/*` per IP and per username.
-- A request body over 64 MB is refused with 413 before it is read into
-  memory (D62).
+- A request body over its limit is refused with 413 before it is read into
+  memory (D62): 64 KB to `/auth/*` and `/setup/*`, 1 MB for a form or JSON,
+  and 64 MB for files, only from a live session (`web.body_limit`). The CSRF
+  cookie is checked before a form is read for its token.
 - Client IPs come from `X-Forwarded-For` only when the peer is in
   `FISCUS_TRUSTED_PROXIES`. Compose publishes the port on `127.0.0.1` by
-  default, so only the proxy on the same host reaches it (D61).
+  default, so only the proxy on the same host reaches it (D61). Its default,
+  every Docker network, should be narrowed to the proxy's address
+  (`docs/guide.md`).
 - Headers: strict CSP, `X-Frame-Options: DENY`, `nosniff`,
   `Referrer-Policy: same-origin`, HSTS over HTTPS, `no-store` on everything
   but static assets.
@@ -63,7 +76,8 @@
   for an id too big to be a row.
 - Bill and budget import files are staged under random names in
   `/data/uploads`, size-capped, with the owner's id in the name, checked
-  against it; they are deleted on apply or after a day.
+  against it; they are deleted on apply or after a day. A statement staged by
+  an import from before D37 and never finished is deleted by housekeeping.
 - XLSX files are size-checked before unzipping and parsed through defusedxml
   (no entity expansion); only cached cell values are read, nothing is executed.
 - Payslip PDFs are size-checked (10 MB, 100 pages), parsed off the event loop
@@ -79,3 +93,10 @@
   Messages carry bill and employer names, dates and amounts only.
 - Backups contain every row in the database: the admin's only (Settings,
   Backups; 404 for anyone else), audited.
+
+## Supply chain
+
+- Python packages install from hashed lockfiles, and CI checks the locked
+  packages for known vulnerabilities (pip-audit) on every push and release.
+- Workflow actions and the base image are pinned by digest; Dependabot
+  proposes new ones monthly. Checkouts keep no git credentials.

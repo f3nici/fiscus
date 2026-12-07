@@ -19,7 +19,7 @@ settlement's day of the month either way.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
@@ -200,6 +200,12 @@ def _months_between(a: date, b: date) -> int:
     return (b.year - a.year) * 12 + (b.month - a.month)
 
 
+def offset_of(balances: Mapping[int, int], account_ids: Iterable[int]) -> int:
+    """What a loan's offset accounts take off its balance: each one's credit,
+    so an overdrawn one adds nothing to the loan."""
+    return sum(max(0, balances.get(a, 0)) for a in account_ids)
+
+
 def last_charge(spec: LoanSpec, day: date) -> date:
     """The latest interest charge day on or before `day`; the start date before the first."""
     if day <= spec.start_date:
@@ -255,7 +261,11 @@ class LoanSim:
         if rate != self.rate:
             self.rate = rate
             if not self.spec.repayment_override_cents:
+                # Today's repayment, if today is a repayment day, is at the
+                # new amount too, so it is one of those still to come.
                 remaining = self.spec.periods_between(day)
+                if is_repayment_day(self.spec, day):
+                    remaining += ONE
                 self.payment = repayment(
                     self.balance, rate, max(remaining, ONE), self.spec.per_year
                 )
@@ -272,9 +282,12 @@ class LoanSim:
                 out.append((amount, self.spec.account_id))
                 self.balance -= amount
         for extra, acct in self.extra_by_day.get(day, []):
+            # An extra repayment is money from an account: with none to come
+            # from, it is not made.
+            source = acct if acct is not None else self.spec.account_id
             amount = min(extra, max(self.balance, 0))
-            if amount > 0:
-                out.append((amount, acct if acct is not None else self.spec.account_id))
+            if amount > 0 and source is not None:
+                out.append((amount, source))
                 self.balance -= amount
         if self.balance <= 0 and self.paid_off is None:
             self.paid_off = day

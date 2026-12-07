@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from fiscus.domain import tax
 from fiscus.models import Goal, GoalMove, TaxPayment, Transaction, User
 from fiscus.money import round_div
-from fiscus.services import goals, ledger, taxes
+from fiscus.services import forecasting, goals, ledger, taxes
 from tests.conftest import CsrfClient, Env
 from tests.test_bills import make_account
 
@@ -176,6 +176,8 @@ def test_a_bas_payment_from_an_account_and_for_last_year(env: Env) -> None:
         user = me(db, alex)
         assert ledger.balances(db, user, TODAY)[other] == 4100_00
         assert ledger.linked(db, user, row) is not None
+        # Tax paid ahead, not spending to forecast again every month.
+        assert forecasting.estimates(db, user, TODAY) == []
         v = taxes.view(db, user, TODAY)
         assert v.projected.paid_cents == 0
         assert taxes.paid_for(db, user, date(2025, 7, 1), date(2026, 6, 30)) == 900_00

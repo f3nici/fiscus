@@ -33,6 +33,7 @@ medicare:
   upper: 35013
   phase_in_rate: "0.10"
 
+# Low income tax offset (D87): off income tax only.
 lito:
   max: 700
   full_to: 37500

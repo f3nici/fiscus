@@ -16,7 +16,8 @@ import pytest
 from sqlalchemy import select
 
 from fiscus import __version__, jobs
-from fiscus.models import NotificationLog, UserSettings
+from fiscus.clock import utcnow_naive
+from fiscus.models import Import, NotificationLog, UserSettings
 from fiscus.routes.pwa import shell_assets
 from fiscus.services import backup, ntfy, reminders
 from tests.conftest import Env
@@ -200,6 +201,30 @@ def test_ntfy_off_by_default_and_settings_validate(
         prefs = db.get(UserSettings, alex.id)
         assert prefs is not None
         assert (prefs.ntfy_url, prefs.ntfy_topic) == ('https://ntfy.sh', 'fiscus-alex')
+
+
+def test_an_ntfy_token_stays_with_its_server(env: Env) -> None:
+    """A new server does not get the old one's access token."""
+    alex = env.user('alex')
+    client = env.login(alex)
+    home = {'enabled': 'true', 'url': 'http://192.168.1.20', 'topic': 'fiscus'}
+
+    def token() -> str:
+        with env.db() as db:
+            prefs = db.get(UserSettings, alex.id)
+            assert prefs is not None
+            return prefs.ntfy_token
+
+    client.post('/settings/ntfy', data=home | {'token': 'tk_home'})
+    # Saved again with the token box left empty, as the form shows it.
+    assert client.post('/settings/ntfy', data=home).status_code == 303
+    assert token() == 'tk_home'
+    moved = client.post('/settings/ntfy', data=home | {'url': 'http://192.168.1.30'})
+    assert 'was%20for%20the%20old%20server' in moved.headers['set-cookie']
+    assert token() == ''
+    # A new server with its own token keeps that one.
+    client.post('/settings/ntfy', data=home | {'token': 'tk_other'})
+    assert token() == 'tk_other'
 
 
 def test_reminders_sent_once_each(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -405,6 +430,65 @@ def test_housekeeping_removes_stale_uploads(env: Env) -> None:
         os.utime(f, (old, old))
     jobs.housekeeping(env.ctx)
     assert not any(env.ctx.settings.upload_dir.iterdir())
+
+
+def test_housekeeping_removes_statements_left_from_old_imports(env: Env) -> None:
+    """Imports from before D37 kept a statement on disk until the preview was
+    finished; one never finished kept it for good."""
+    alex = env.user('alex')
+    account = make_account(env.login(alex))
+    uploads = env.ctx.settings.upload_dir
+    (uploads / 'a1b2.csv').write_bytes(b'statement')
+    (uploads / 'keep.txt').write_bytes(b'not named by an import')
+    with env.db() as db:
+        for stored in ('a1b2.csv', '../keep.txt'):
+            db.add(
+                Import(
+                    user_id=alex.id,
+                    account_id=account,
+                    file_name='statement.csv',
+                    stored_path=stored,
+                    created_at=utcnow_naive(env.clock),
+                )
+            )
+        db.commit()
+    jobs.housekeeping(env.ctx)
+    assert sorted(f.name for f in uploads.iterdir()) == ['keep.txt']
+    with env.db() as db:
+        assert set(db.execute(select(Import.stored_path)).scalars()) == {''}
+    # One that cannot be removed (here a folder, or `..`) is logged and left;
+    # the rest of housekeeping still runs.
+    (uploads / 'stuck.csv').mkdir()
+    with env.db() as db:
+        for stored in ('stuck.csv', '..'):
+            db.add(
+                Import(
+                    user_id=alex.id,
+                    account_id=account,
+                    file_name='statement.csv',
+                    stored_path=stored,
+                    created_at=utcnow_naive(env.clock),
+                )
+            )
+        db.commit()
+    jobs.housekeeping(env.ctx)
+    assert (uploads / 'stuck.csv').is_dir() and env.data_dir.is_dir()
+    with env.db() as db:
+        assert set(db.execute(select(Import.stored_path)).scalars()) == {''}
+
+
+def test_the_backup_still_runs_when_housekeeping_fails(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from datetime import UTC, datetime
+
+    def broken(c: object) -> None:
+        raise PermissionError('a file left by an older version')
+
+    monkeypatch.setattr(jobs, 'housekeeping', broken)
+    env.clock.set(datetime(2026, 10, 1, 18, 5, tzinfo=UTC))  # 02:05 in Perth
+    jobs.tick(env.ctx, {})
+    assert len(backup.list_backups(env.ctx.settings)) == 1
 
 
 def test_housekeeping_removes_a_download_cut_short(env: Env) -> None:

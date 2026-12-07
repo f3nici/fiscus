@@ -20,7 +20,7 @@ quiet January or a busy December shows as one.
 from __future__ import annotations
 
 import calendar
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from fractions import Fraction
@@ -106,6 +106,38 @@ def spread_by_month(
         )
         for day in _days(first, last)
     )
+
+
+def less_paid(
+    days: Sequence[tuple[date, int]],
+    paid: Iterable[tuple[date, int]],
+    month_of: Callable[[date], date],
+    gone: Mapping[date, int],
+) -> list[tuple[date, int]]:
+    """Irregular pay spread over `days`, less the payments already dated in
+    the same month (`paid`), so a payment is not counted beside the typical
+    month it is part of (D74). A month expects the larger of its whole
+    spread and its payments, as the budget does: its whole spread is its
+    days here and those gone by before them (`gone`, by month). So what is
+    still to come is that less what was paid, never more than its days' own
+    spread, which they keep their shares of. `month_of` gives the first day
+    of the (budget) month a day is in."""
+    paid_in: dict[date, int] = {}
+    for d, cents in paid:
+        paid_in[month_of(d)] = paid_in.get(month_of(d), 0) + cents
+    by_month: dict[date, list[tuple[date, int]]] = {}
+    for d, cents in days:
+        by_month.setdefault(month_of(d), []).append((d, cents))
+    out: list[tuple[date, int]] = []
+    for month, spread_days in by_month.items():
+        total = sum(c for _d, c in spread_days)
+        expects = total + gone.get(month, 0)
+        left = min(total, max(0, expects - max(0, paid_in.get(month, 0))))
+        if left == total:
+            out.extend(spread_days)
+        elif left:
+            out.extend(_carried((d, Fraction(c * left, total)) for d, c in spread_days))
+    return sorted(out)
 
 
 def _days(first: date, last: date) -> Iterator[date]:

@@ -88,6 +88,13 @@ def save_loan(
             raise FormError('The first repayment is on or before the start date')
         if first is not None and first > add_months(start, term_months):
             raise FormError('The first repayment is after the end of the term')
+        # A balance known ahead of today would have the repayments between
+        # taken off it twice. One saved before this was checked is left be,
+        # so the loan can still be saved.
+        as_at = req_date(balance_date, 'Balance as at')
+        kept = loan is not None and as_at == loan.balance_date
+        if as_at > ctx(request).clock.today() and not kept:
+            raise FormError('The balance is as at a day still to come. Give it as at today')
         values = dict(
             name=text(name, 'Name', 80),
             principal_cents=money(principal, 'Amount borrowed', allow_negative=False),
@@ -95,7 +102,7 @@ def save_loan(
             term_months=term_months,
             repayment_frequency=choice(repayment_frequency, LOAN_FREQS, 'Repayments'),
             balance_cents=money(balance, 'Balance owing', allow_negative=False),
-            balance_date=req_date(balance_date, 'Balance as at'),
+            balance_date=as_at,
             # Nothing, or zero, is the repayment worked out from the loan.
             repayment_override_cents=(
                 money(repayment_override, 'Repayment', allow_negative=False) or None

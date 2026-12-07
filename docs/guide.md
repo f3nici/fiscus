@@ -71,10 +71,20 @@ a proxy container on a shared Docker network reaches `fiscus:8000` without a
 published port at all.
 
 Fiscus only believes `X-Forwarded-For` from addresses in
-`FISCUS_TRUSTED_PROXIES` (default `172.16.0.0/12`, the usual Docker
-networks). If NPMplus reaches Fiscus from elsewhere, set it to NPMplus's
-address as Fiscus sees it. That keeps sign-in rate limits and the audit log
-accurate.
+`FISCUS_TRUSTED_PROXIES`. The default, `172.16.0.0/12`, is every usual Docker
+network, so it works out of the box, but it also trusts any other container
+that can reach Fiscus directly to say which address a request came from, and
+so to get around the sign-in rate limits. Narrow it to the one address the
+proxy connects from. NPMplus on the host, forwarding to `127.0.0.1:8000`,
+arrives from the gateway of Fiscus's Docker network:
+
+```bash
+docker network inspect fiscus_default --format '{{(index .IPAM.Config 0).Gateway}}'
+```
+
+Put that address in `.env`, as `FISCUS_TRUSTED_PROXIES=172.18.0.1` say. A
+proxy elsewhere: its address as Fiscus sees it. That keeps sign-in rate
+limits and the audit log accurate.
 
 Check it is up:
 
@@ -236,7 +246,9 @@ general savings. **Already saved** starts it with what it holds today.
 
 - **Put in or take out** on a bucket's page. Putting money in marks it as set
   aside. Taking it out is spending it (the flights, say), so it comes off the
-  account too, until you next type that balance in.
+  account too, until you next type that balance in. You can take out only
+  what it holds: money put in for a later day is not there yet, and money
+  already set to come out later is spoken for.
 - To free money without spending it, change **Holds now** under **Edit**.
 - **Keep this money out of what is free to spend** is ticked to begin with.
   Untick it for a bucket you only want to keep an eye on.
@@ -450,7 +462,7 @@ All configuration is environment variables (set in `.env`):
 | `FISCUS_BASE_URL` | required | Your HTTPS address. Setup links use it. |
 | `FISCUS_ORIGIN` | from base URL | The origin browsers see, for WebAuthn |
 | `FISCUS_RP_ID` | origin's host | WebAuthn relying party ID (your domain) |
-| `FISCUS_TRUSTED_PROXIES` | `172.16.0.0/12` in compose | Who may set forwarded headers |
+| `FISCUS_TRUSTED_PROXIES` | `172.16.0.0/12` in compose | Who may set forwarded headers: narrow it to your proxy's address |
 | `FISCUS_TIMEZONE` | `Australia/Perth` | Decides what "today" is |
 | `FISCUS_BACKUP_HOUR` | `2` | Local hour for the nightly backup |
 | `FISCUS_BACKUP_RETENTION_DAYS` | `14` | |

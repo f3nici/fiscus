@@ -156,17 +156,23 @@ def medicare(year: TaxYear, taxable_cents: int) -> int:
 @dataclass(frozen=True)
 class TaxEstimate:
     taxable_cents: int
-    income_tax_cents: int
+    income_tax_cents: int  # before the offset
     medicare_cents: int
     total_cents: int
+    # The low income tax offset taken off the income tax, never more than it
+    # (D87).
+    offset_cents: int = 0
 
 
 def estimate(year: TaxYear, taxable_cents: int) -> TaxEstimate:
-    """Income tax plus Medicare. The low income tax offset is left out: on a part
-    year's income it showed an offset the full year would not get (D31)."""
+    """Income tax less the low income tax offset, plus Medicare. Worked on a
+    whole year's income (the year projected to 30 June, D38), so the offset
+    is the one the year gets (D87). It comes off income tax only: it cannot
+    make it negative or touch the levy."""
     it = income_tax(year, taxable_cents)
+    off = min(it, lito(year, taxable_cents))
     mc = medicare(year, taxable_cents)
-    return TaxEstimate(taxable_cents, it, mc, it + mc)
+    return TaxEstimate(taxable_cents, it, mc, it - off + mc, off)
 
 
 @dataclass(frozen=True)
@@ -211,12 +217,12 @@ def share_of(year: Position, income: int, withheld: int, paid: int = 0) -> Posit
         return round_div(cents * income, year.income_cents)
 
     t = year.total
-    it, mc = part(t.income_tax_cents), part(t.medicare_cents)
+    it, mc, off = part(t.income_tax_cents), part(t.medicare_cents), part(t.offset_cents)
     return Position(
         income,
         withheld,
         part(year.deductions_cents),
-        TaxEstimate(part(t.taxable_cents), it, mc, it + mc),
+        TaxEstimate(part(t.taxable_cents), it, mc, it - off + mc, off),
         paid,
     )
 

@@ -12,7 +12,7 @@ from sqlalchemy.exc import DatabaseError
 from fiscus.models import AuditLog, User, WebAuthnCredential
 from fiscus.services import auth as auth_service
 from tests.authenticator import SoftAuthenticator, b64u
-from tests.conftest import CsrfClient, Env
+from tests.conftest import NOW, CsrfClient, Env
 
 
 def bootstrap_link(env: Env) -> str:
@@ -134,7 +134,14 @@ def test_unknown_username_does_not_reveal_itself(
     bootstrap_admin(env, authenticator)
     resp = env.client().post('/auth/passkey/options', json={'username': 'nobody'})
     assert resp.status_code == 200
-    assert len(resp.json()['options']['allowCredentials']) == 1
+    [decoy] = resp.json()['options']['allowCredentials']
+    # Asked again, the same id, as a real username gives: two answers do not
+    # tell one from the other.
+    again = env.client().post('/auth/passkey/options', json={'username': ' Nobody '})
+    assert again.json()['options']['allowCredentials'] == [decoy]
+    other = env.client().post('/auth/passkey/options', json={'username': 'someone'})
+    assert other.json()['options']['allowCredentials'][0]['id'] != decoy['id']
+    assert set(decoy['transports']) == {'hybrid', 'internal'}
 
 
 def test_tampered_signature_is_refused(env: Env, authenticator: SoftAuthenticator) -> None:
@@ -289,6 +296,56 @@ def test_add_second_passkey_rename_and_revoke(env: Env, authenticator: SoftAuthe
     assert client.post(f'/settings/passkeys/{phone_id}/revoke').status_code == 303
     page = client.get('/settings').text
     assert 'Work laptop' in page and 'Phone' not in page
+
+
+def test_changing_passkeys_asks_for_one_first(env: Env, authenticator: SoftAuthenticator) -> None:
+    """A device left signed in is not enough to add or revoke a passkey: after
+    ten minutes the session confirms with one it has first (D88)."""
+    client = bootstrap_admin(env, authenticator)
+    laptop = SoftAuthenticator(authenticator.origin)
+    start = client.post('/settings/passkeys/options').json()
+    client.post(
+        '/settings/passkeys/verify',
+        json={'handle': start['handle'], 'credential': laptop.create(start['options'])},
+    )
+    with env.db() as db:
+        laptop_id = (
+            db.execute(select(WebAuthnCredential.id).order_by(WebAuthnCredential.id.desc()))
+            .scalars()
+            .first()
+        )
+    env.clock.set(NOW + timedelta(minutes=11))
+    page = client.get('/settings').text
+    assert 'Confirm it is you' in page and 'Add passkey' not in page
+    assert f'/settings/passkeys/{laptop_id}/revoke' not in page
+    resp = client.post('/settings/passkeys/options')
+    assert resp.status_code == 403 and resp.json()['confirm'] is True
+    resp = client.post(f'/settings/passkeys/{laptop_id}/revoke')
+    assert resp.status_code == 303 and 'Confirm%20it%20is%20you' in resp.headers['set-cookie']
+    # Someone else's passkey does not confirm it.
+    sam = SoftAuthenticator(authenticator.origin)
+    register_via_link(env.client(), issue(env, env.user('sam'), 'onboard'), sam, {})
+    start = client.post('/settings/passkeys/confirm/options').json()
+    assert [a['id'] for a in start['options']['allowCredentials']] != []
+    stolen = sam.get({**start['options'], 'allowCredentials': []})
+    resp = client.post(
+        '/settings/passkeys/confirm/verify', json={'handle': start['handle'], 'credential': stolen}
+    )
+    assert resp.status_code == 400
+    assert client.post('/settings/passkeys/options').status_code == 403
+    # One of theirs does, for ten minutes.
+    start = client.post('/settings/passkeys/confirm/options').json()
+    resp = client.post(
+        '/settings/passkeys/confirm/verify',
+        json={'handle': start['handle'], 'credential': authenticator.get(start['options'])},
+    )
+    assert resp.status_code == 200 and resp.json()['redirect'] == '/settings#passkeys'
+    assert 'Add passkey' in client.get('/settings').text
+    assert client.post(f'/settings/passkeys/{laptop_id}/revoke').status_code == 303
+    with env.db() as db:
+        actions = [a.action for a in db.execute(select(AuditLog)).scalars()]
+        assert db.get(WebAuthnCredential, laptop_id) is None
+    assert 'session.confirmed' in actions and 'passkey.revoked' in actions
 
 
 def test_cannot_revoke_last_passkey_without_another_login(

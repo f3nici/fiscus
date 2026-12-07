@@ -25,7 +25,7 @@ from fiscus.domain.forecast import (
     run,
 )
 from fiscus.domain.forecast import still_to_spend as _still_to_spend
-from fiscus.domain.loan import repayments
+from fiscus.domain.loan import offset_of, repayments
 from fiscus.models import (
     Account,
     BillPayment,
@@ -82,12 +82,13 @@ def estimates(db: Session, user: User, today: date) -> list[Estimate]:
             or t.budget_spend_id
             or t.goal_move_id
             or t.loan_repayment_id
+            or t.tax_payment_id
             or t.dedup_hash.startswith(ledger.KEPT)
         ):
             # Bills and pay are forecast from their schedules, loan repayments
             # from the loan, and spending taken off a budget from the budget,
             # not from their history; a goal's money spent was saved up for,
-            # not a cost every month.
+            # and a BAS payment is tax paid ahead, not a cost every month.
             continue
         cat = cats.get(t.category_id) if t.category_id else None
         if cat is not None and cat.is_transfer:
@@ -110,10 +111,11 @@ def estimates(db: Session, user: User, today: date) -> list[Estimate]:
             out.append(Estimate(cid, name, monthly, 'average'))
             seen.add(cid)
     # Bills are forecast from their own dates, so a spending budget adds only
-    # what it budgets on top of them, which is all that is stored (D64).
+    # what it budgets on top of them, which is all that is stored (D64). A
+    # transfer's is left, as the budget page leaves its line.
     for cid, b in budgets.items():
         cat = cats.get(cid)
-        if cat is None or (not cat.is_income and not b.monthly_cents):
+        if cat is None or cat.is_transfer or (not cat.is_income and not b.monthly_cents):
             continue
         sign = 1 if cat.is_income else -1
         out.append(Estimate(cid, cat.name, sign * b.monthly_cents, 'budget'))
@@ -146,9 +148,11 @@ def build_input(db: Session, user: User, today: date, months: int) -> ForecastIn
             ref = item.schedule.id if item.schedule else None
             flows.append(Flow(item.when, target, item.net_cents, 'pay', item.label, ref))
     # Irregular pay has no paydays: a typical month spread over each day it
-    # runs (D74), or each month as it went last year (D77). Its days are kept
-    # so a scenario can change it by the month (D78).
+    # runs (D74), or each month as it went last year (D77), less payments
+    # already dated in the month. Its days are kept so a scenario can change
+    # it by the month (D78).
     irregular: list[IrregularSpread] = []
+    start_day = budgeting.start_day(db, user)
     for e in expected:
         ps = e.schedule
         target = acct_or_default(ps.account_id)
@@ -159,7 +163,7 @@ def build_input(db: Session, user: User, today: date, months: int) -> ForecastIn
         if since > last:
             continue
         irregular.append(IrregularSpread(ps.id, target, ps.name, since, last))
-        for day, cents in e.spread(since, last):
+        for day, cents in pay.to_come(db, user, e, since, last, start_day):
             flows.append(Flow(day, target, cents, 'irregular', ps.name, ps.id))
 
     for occ in bills.occurrences(
@@ -310,7 +314,7 @@ def still_to_spend(db: Session, user: User, today: date, days: int) -> list[int]
     due = [(first, r.day, r.cents) for r in loans.due(db, user, today)]
     for loan in db.execute(owned(Loan, user)).scalars():
         spec = loans.loan_spec(db, loan)
-        offset = sum(max(0, balances.get(a, 0)) for a in spec.offset_account_ids)
+        offset = offset_of(balances, spec.offset_account_ids)
         due.extend((d, d, c) for d, c in repayments(spec, first, last, offset))
     return _still_to_spend(today, days, budgeting.start_day(db, user), lines, due)
 

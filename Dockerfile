@@ -3,14 +3,15 @@
 # Two stages so the image carries no compiler. Dependencies install from the
 # hashed lockfile, so a build can only ever get the exact packages that were
 # tested. Runs as an unprivileged user; /data is the only writable place.
+# The base image is pinned by digest; Dependabot proposes each new one.
 
-FROM python:3.12-slim-bookworm AS build
+FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 AS build
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_NO_CACHE_DIR=1
 COPY requirements.lock /tmp/requirements.lock
 RUN python -m venv /venv \
     && /venv/bin/pip install --require-hashes --no-deps -r /tmp/requirements.lock
 
-FROM python:3.12-slim-bookworm
+FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
 ARG BUILD_HASH=local
 ENV PATH=/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
