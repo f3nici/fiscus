@@ -7,7 +7,7 @@ from __future__ import annotations
 import contextlib
 from datetime import date, timedelta
 from typing import Annotated
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
@@ -253,6 +253,11 @@ def add_move(
         if direction != 'out' and as_spent and line is None:
             # Ticked to spend it from a line, which no longer saves into it:
             # not a plain move in its place.
+            if not saved_from:
+                raise FormError(
+                    f'No budget line saves into {goal.name} now. Put the money in '
+                    'without spending it, or choose a line under Edit'
+                )
             raise FormError(f'Choose a budget line {goal.name} is saved from')
     except FormError as exc:
         return redirect(target, flash=str(exc), request=request)
@@ -344,8 +349,12 @@ def renamed(request: Request) -> Response:
     """Goals became buckets (D86). A bookmark, or a page left open across the
     update, still lands; 308 keeps a form's POST a POST. The path as it was
     sent, still encoded, so `%3F` stays part of it."""
-    raw = request.scope.get('raw_path') or quote(request.scope['path']).encode()
-    url = '/buckets' + raw.decode('latin-1')[len('/goals') :]
+    raw = (request.scope.get('raw_path') or quote(request.scope['path']).encode()).decode('latin-1')
+    # Where `/goals` ends in it: sent encoded, each letter may be three.
+    old = '/goals'
+    ends = range(len(old), min(len(raw), 3 * len(old)) + 1)
+    cut = next((i for i in ends if unquote(raw[:i]) == old), len(old))
+    url = '/buckets' + raw[cut:]
     # Not request.url.query: that is read from the decoded path, where a `%3F`
     # has become a `?`.
     query = request.scope.get('query_string', b'').decode('latin-1')

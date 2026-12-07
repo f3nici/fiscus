@@ -89,16 +89,35 @@ def test_payments_dated_in_a_month_come_off_its_spread() -> None:
     days = spread(3650_00, date(2026, 10, 2), date(2026, 11, 30))  # $120 a day
     october = [x for x in days if x[0].month == 10]
     november = [x for x in days if x[0].month == 11]
-    # More than the rest of October: October expects nothing more.
-    assert less_paid(days, [(date(2026, 10, 11), 5000_00)], month_of) == november
-    # Less: the days keep their shares of what is left, to the cent.
-    part = less_paid(days, [(date(2026, 10, 1), 1000_00)], month_of)
-    assert sum(c for d, c in part if d.month == 10) == 30 * 120_00 - 1000_00
+    # October's 1st is gone by: its whole month is that and these days.
+    gone = {date(2026, 10, 1): 120_00}
+    # More than October expects: nothing more to come in it.
+    assert less_paid(days, [(date(2026, 10, 11), 5000_00)], month_of, gone) == november
+    # Less: October expects its whole month, so $2,720 more, shared over its
+    # days to the cent.
+    part = less_paid(days, [(date(2026, 10, 1), 1000_00)], month_of, gone)
+    assert sum(c for d, c in part if d.month == 10) == 31 * 120_00 - 1000_00
     assert [c for d, c in part if d.month == 11] == [c for _d, c in november]
     assert {d for d, _c in part} == {d for d, _c in days}
     # None: as it was.
-    assert less_paid(days, [], month_of) == days
-    assert less_paid(october, [(date(2026, 11, 3), 99_00)], month_of) == october
+    assert less_paid(days, [], month_of, gone) == days
+    assert less_paid(october, [(date(2026, 11, 3), 99_00)], month_of, gone) == october
+
+
+def test_paid_on_pace_leaves_the_rest_of_the_month_to_come() -> None:
+    """Half a month paid by the middle of it leaves the other half to come,
+    not half less what was paid."""
+
+    def month_of(day: date) -> date:
+        return day.replace(day=1)
+
+    gone = {date(2026, 10, 1): 15 * 120_00}
+    rest = spread(3650_00, date(2026, 10, 16), date(2026, 10, 31))  # 16 days
+    paid_half = less_paid(rest, [(date(2026, 10, 8), 1860_00)], month_of, gone)
+    assert sum(c for _d, c in paid_half) == 31 * 120_00 - 1860_00
+    # Behind: the days still to come keep their own spread, no more.
+    behind = less_paid(rest, [(date(2026, 10, 8), 500_00)], month_of, gone)
+    assert behind == rest
 
 
 def test_a_payment_dated_ahead_is_not_counted_beside_its_typical_month(env: Env) -> None:
@@ -114,8 +133,10 @@ def test_a_payment_dated_ahead_is_not_counted_beside_its_typical_month(env: Env)
         user = me(db, alex)
         start, end = budgeting.period(db, user, TODAY)
         mine = [f for f in forecasting.build_input(db, user, TODAY, 12).flows if f.ref == sid]
-        rest_of_october = sum(c for _d, c in spread(3000_00, TODAY + timedelta(days=1), end))
-        assert sum(f.amount_cents for f in mine if f.date <= end) == rest_of_october
+        # A payment more than today's share: October expects its whole month.
+        october = sum(c for _d, c in spread(3000_00, TODAY + timedelta(days=1), end))
+        today_share = sum(c for _d, c in spread(3000_00, TODAY, TODAY))
+        assert sum(f.amount_cents for f in mine if f.date <= end) == october + today_share
     # More: October expects what is dated in it, and nothing on top.
     payment(a, sid, '2026-10-11', '4000')
     with env.db() as db:

@@ -441,7 +441,7 @@ def test_a_put_aside_from_a_line_no_longer_saving_into_it_is_refused(env: Env) -
         f'/buckets/{first}/move',
         data={'amount': '50', 'as_spent': 'true', 'category_id': str(cid)},
     )
-    assert 'Choose%20a%20budget%20line%20First%20is%20saved%20from' in resp.headers['set-cookie']
+    assert 'No%20budget%20line%20saves%20into%20First%20now' in resp.headers['set-cookie']
     with env.db() as db:
         assert db.execute(select(func.count(GoalMove.id))).scalar() == 0
         assert db.execute(select(func.count(BudgetSpend.id))).scalar() == 0
@@ -501,6 +501,9 @@ def test_old_goal_links_keep_their_path_as_sent_and_open_their_sheets(env: Env) 
     resp = a.get('/goals/7%3Fx/a%2Fb?y=1', follow_redirects=False)
     assert resp.status_code == 308
     assert resp.headers['location'] == '/buckets/7%3Fx/a%2Fb?y=1'
+    # `/goals` itself sent encoded.
+    resp = a.get('/goal%73/7', follow_redirects=False)
+    assert resp.status_code == 308 and resp.headers['location'] == '/buckets/7'
     page = a.get('/buckets').text
     sheet = page[page.index('id="bucket-sheet"') :]
     assert '<span id="new-goal" hidden></span>' in sheet[: sheet.index('</dialog>')]

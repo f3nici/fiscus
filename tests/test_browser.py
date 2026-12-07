@@ -1256,5 +1256,15 @@ def test_confirming_before_passkeys_change(server: tuple[str, Any], browser: Any
     page.wait_for_selector('[data-passkey-register] [data-passkey-go]')
     assert page.url == f'{base}/settings#passkeys'
     assert page.locator('[data-passkey-confirm]').count() == 0
-    context.close()
     assert errors == [], errors
+    # The ten minutes run out with the page open: Add passkey loads it again,
+    # asking to confirm, rather than leaving a button that cannot work.
+    with ctx.sessions() as db:
+        db.execute(text('UPDATE sessions SET verified_at = NULL'))
+        db.commit()
+    page.click('[data-passkey-register] [data-passkey-go]')
+    page.wait_for_selector('[data-passkey-confirm] [data-passkey-go]')
+    assert page.locator('[data-passkey-register]').count() == 0
+    context.close()
+    # Only the refused request, which the browser logs itself.
+    assert all('403' in e for e in errors), errors

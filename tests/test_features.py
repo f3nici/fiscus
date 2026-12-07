@@ -193,7 +193,19 @@ def test_a_loan_balance_cannot_be_as_at_a_day_still_to_come(env: Env) -> None:
     assert 'The balance is as at a day still to come' in resp.text
     with env.db() as db:
         assert db.execute(select(Loan)).first() is None
-    assert a.post('/loans', data=form | {'balance_date': '2026-10-01'}).status_code == 303
+    resp = a.post('/loans', data=form | {'balance_date': '2026-10-01'})
+    assert resp.status_code == 303
+    loan_id = int(resp.headers['location'].rsplit('/', 1)[1])
+    # One saved before the check came in can still be renamed.
+    with env.db() as db:
+        loan = db.get(Loan, loan_id)
+        assert loan is not None
+        loan.balance_date = date(2026, 10, 5)
+        db.commit()
+    resp = a.post(f'/loans/{loan_id}', data=form | {'name': 'Home', 'balance_date': '2026-10-05'})
+    assert resp.status_code == 303
+    resp = a.post(f'/loans/{loan_id}', data=form | {'balance_date': '2026-10-06'})
+    assert resp.status_code == 400
 
 
 def test_an_extra_repayment_needs_an_account_to_come_from(env: Env) -> None:

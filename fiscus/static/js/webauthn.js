@@ -39,7 +39,11 @@
     });
     let data = {};
     try { data = await res.json(); } catch (e) { data = {}; }
-    if (!res.ok) throw new Error(data.error || 'Something went wrong (' + res.status + ')');
+    if (!res.ok) {
+      const err = new Error(data.error || 'Something went wrong (' + res.status + ')');
+      err.confirm = !!data.confirm;
+      throw err;
+    }
     return data;
   }
 
@@ -214,6 +218,13 @@
         try {
           await register(el, el.getAttribute('data-start'), el.getAttribute('data-finish'), extra);
         } catch (err) {
+          if (err.confirm) {
+            // The ten minutes ran out with the page open: load it again,
+            // which asks to confirm (D88).
+            window.location.hash = 'passkeys';
+            window.location.reload();
+            return;
+          }
           say(el, friendly(err));
           btn.disabled = false;
         }

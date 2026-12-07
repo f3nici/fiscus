@@ -456,6 +456,39 @@ def test_housekeeping_removes_statements_left_from_old_imports(env: Env) -> None
     assert sorted(f.name for f in uploads.iterdir()) == ['keep.txt']
     with env.db() as db:
         assert set(db.execute(select(Import.stored_path)).scalars()) == {''}
+    # One that cannot be removed (here a folder, or `..`) is logged and left;
+    # the rest of housekeeping still runs.
+    (uploads / 'stuck.csv').mkdir()
+    with env.db() as db:
+        for stored in ('stuck.csv', '..'):
+            db.add(
+                Import(
+                    user_id=alex.id,
+                    account_id=account,
+                    file_name='statement.csv',
+                    stored_path=stored,
+                    created_at=utcnow_naive(env.clock),
+                )
+            )
+        db.commit()
+    jobs.housekeeping(env.ctx)
+    assert (uploads / 'stuck.csv').is_dir() and env.data_dir.is_dir()
+    with env.db() as db:
+        assert set(db.execute(select(Import.stored_path)).scalars()) == {''}
+
+
+def test_the_backup_still_runs_when_housekeeping_fails(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from datetime import UTC, datetime
+
+    def broken(c: object) -> None:
+        raise PermissionError('a file left by an older version')
+
+    monkeypatch.setattr(jobs, 'housekeeping', broken)
+    env.clock.set(datetime(2026, 10, 1, 18, 5, tzinfo=UTC))  # 02:05 in Perth
+    jobs.tick(env.ctx, {})
+    assert len(backup.list_backups(env.ctx.settings)) == 1
 
 
 def test_housekeeping_removes_a_download_cut_short(env: Env) -> None:

@@ -89,9 +89,11 @@ def save_loan(
         if first is not None and first > add_months(start, term_months):
             raise FormError('The first repayment is after the end of the term')
         # A balance known ahead of today would have the repayments between
-        # taken off it twice.
+        # taken off it twice. One saved before this was checked is left be,
+        # so the loan can still be saved.
         as_at = req_date(balance_date, 'Balance as at')
-        if as_at > ctx(request).clock.today():
+        kept = loan is not None and as_at == loan.balance_date
+        if as_at > ctx(request).clock.today() and not kept:
             raise FormError('The balance is as at a day still to come. Give it as at today')
         values = dict(
             name=text(name, 'Name', 80),

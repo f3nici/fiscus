@@ -6,9 +6,11 @@
   credential (`residentKey: required`), and registration and sign-in require
   user verification (D60): a face, fingerprint, PIN or screen lock.
   Sign-in offers usernameless (conditional autofill and a button) and
-  username-first. An unknown username gets a response the same shape as a
-  known one, and the same each time it is asked: its passkey id is made from
-  the name and a key kept in `app_state`, not drawn afresh.
+  username-first. An unknown username gets one passkey id, the same each time
+  it is asked: it is made from the name and a key kept in `app_state`, not
+  drawn afresh. A known username lists each of its passkeys with the
+  transports it gave, so one with several, or with a security key, can
+  still be told apart. The name alone signs nobody in.
 - **Challenges** are stored server-side by an opaque handle, last five minutes
   and are deleted on first use, success or not.
 - **Origin**: passkeys are refused (503) unless `FISCUS_ORIGIN` is HTTPS or
