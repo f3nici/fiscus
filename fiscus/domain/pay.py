@@ -15,6 +15,11 @@ month, the average of the last year.
 
 Either can instead expect what it paid the same month last year (D77), so a
 quiet January or a busy December shows as one.
+
+Any of them can be paused (D87): a holiday, or a job on hold. A payday in a
+pause expects nothing and is left out of the averages, so pay after it
+expects what it did before; irregular pay expects nothing on a paused day,
+and its typical month is over the days it was not paused.
 """
 
 from __future__ import annotations
@@ -41,14 +46,46 @@ def window_days(frequency: str) -> int:
 SLACK_DAYS = 3
 
 
+@dataclass(frozen=True)
+class Pause:
+    """A spell a pay schedule pays nothing, `first` to `last` inclusive: a
+    holiday, a job on hold (D87). No `last` runs until it is resumed."""
+
+    first: date
+    last: date | None = None
+
+    def covers(self, day: date) -> bool:
+        return self.first <= day and (self.last is None or day <= self.last)
+
+
+def paused(day: date, pauses: Iterable[Pause]) -> bool:
+    """Whether `day` falls in any of `pauses`."""
+    return any(p.covers(day) for p in pauses)
+
+
+def open_days(first: date, last: date, pauses: Sequence[Pause] = ()) -> int:
+    """The days from `first` to `last` that no pause covers."""
+    return sum(1 for _day in _days(first, last, pauses))
+
+
+def overlap(pauses: Iterable[Pause], first: date, last: date | None) -> Pause | None:
+    """A pause among `pauses` sharing a day with `first` to `last`."""
+    for p in pauses:
+        if (last is None or p.first <= last) and (p.last is None or first <= p.last):
+            return p
+    return None
+
+
 def expected_pay(
     anchor: date,
     frequency: str,
     deposits: Iterable[tuple[date, int]],
     today: date,
     fallback_cents: int,
+    pauses: Sequence[Pause] = (),
 ) -> int:
-    """Average net pay per payday, or `fallback_cents` when nothing has been paid yet."""
+    """Average net pay per payday, or `fallback_cents` when nothing has been
+    paid yet. A paused payday (D87) is not counted as one paid nothing."""
     # Up to yesterday: today's pay may not have landed or been imported yet.
     end = today - timedelta(days=1)
     window_start = today - timedelta(days=window_days(frequency))
@@ -57,45 +94,59 @@ def expected_pay(
         return fallback_cents
     start = max(window_start, min(d for d, _c in seen) - timedelta(days=SLACK_DAYS))
     paydays = sum(
-        1 for _d in recurrence.occurrences(anchor, frequency, start, end, not_before=start)
+        1
+        for d in recurrence.occurrences(anchor, frequency, start, end, not_before=start)
+        if not paused(d, pauses)
     )
     return round_div(sum(c for _d, c in seen), max(paydays, 1))
 
 
 def typical_month(
-    start: date, paid: Iterable[tuple[date, int]], today: date, fallback_cents: int
+    start: date,
+    paid: Iterable[tuple[date, int]],
+    today: date,
+    fallback_cents: int,
+    pauses: Sequence[Pause] = (),
 ) -> int:
     """What irregular pay brings in a typical month (D74): what it paid over
     the last year, today included, a month's share of it. The year starts no
     earlier than the pay did (its start, or its first payment if that came
     first), and counts as a month at least, so one payment soon after it
-    starts is a month's pay rather than thirty. Until it has paid anything in
-    the year, `fallback_cents`, the typical month typed in."""
+    starts is a month's pay rather than thirty. Days paused (D87) are left
+    out of the year, so a month closed brings the typical month no lower.
+    Until it has paid anything in the year, `fallback_cents`, the typical
+    month typed in."""
     window_start = today - timedelta(days=LONG_WINDOW_DAYS)
     seen = [(d, c) for d, c in paid if window_start < d <= today]
     if not any(c > 0 for _d, c in seen):
         return fallback_cents
     first = max(window_start + timedelta(days=1), min([start, *(d for d, _c in seen)]))
-    days = (today - first).days + 1
+    days = open_days(first, today, pauses)
     return round_div(sum(c for _d, c in seen) * 365, max(days * 12, 365))
 
 
-def spread(monthly_cents: int, first: date, last: date) -> list[tuple[date, int]]:
+def spread(
+    monthly_cents: int, first: date, last: date, pauses: Sequence[Pause] = ()
+) -> list[tuple[date, int]]:
     """A month's amount over each day from `first` to `last`, a twelfth of a
     365-day year a day, fractions of a cent carried so the days add up. Days
-    that come to nothing are left out."""
+    that come to nothing, or are paused (D87), are left out."""
     per_day = Fraction(monthly_cents * 12, 365)
-    return _carried((day, per_day) for day in _days(first, last))
+    return _carried((day, per_day) for day in _days(first, last, pauses))
 
 
 def spread_by_month(
-    months: Mapping[int, int], monthly_cents: int, first: date, last: date
+    months: Mapping[int, int],
+    monthly_cents: int,
+    first: date,
+    last: date,
+    pauses: Sequence[Pause] = (),
 ) -> list[tuple[date, int]]:
     """Irregular pay as it went the same month last year (D77), over each day
     from `first` to `last`: each month's figure in `months` (by month number),
     else `monthly_cents`, shared over that month's days, so a whole month
-    comes to it. Fractions of a cent carried; days that come to nothing are
-    left out."""
+    comes to it. Fractions of a cent carried; days that come to nothing, or
+    are paused (D87), are left out."""
     return _carried(
         (
             day,
@@ -104,14 +155,15 @@ def spread_by_month(
                 calendar.monthrange(day.year, day.month)[1],
             ),
         )
-        for day in _days(first, last)
+        for day in _days(first, last, pauses)
     )
 
 
-def _days(first: date, last: date) -> Iterator[date]:
+def _days(first: date, last: date, pauses: Sequence[Pause] = ()) -> Iterator[date]:
     day = first
     while day <= last:
-        yield day
+        if not paused(day, pauses):
+            yield day
         day += timedelta(days=1)
 
 
@@ -147,6 +199,7 @@ def same_month_per_payday(
     paid: Iterable[tuple[date, int]],
     today: date,
     until: date | None = None,
+    pauses: Sequence[Pause] = (),
 ) -> dict[int, int]:
     """Pay that varies, as it went the same month last year (D77): by month
     number, what was paid for each of the last twelve whole months' paydays
@@ -156,7 +209,9 @@ def same_month_per_payday(
     As in the average (D23), a payday with nothing put in counts as nothing
     paid, and the months start at the first payday that paid something: a
     month before it, or with no paydays, is left out and expects the
-    average. Nothing paid in the twelve months leaves them all out."""
+    average. A paused payday (D87) is not one of them, so a month of
+    holiday expects what its other paydays paid. Nothing paid in the twelve
+    months leaves them all out."""
     months = last_twelve_months(today)
     seen = [(d, c) for d, c in paid if months[0][0] <= d <= months[-1][1]]
     started = [d for d, c in seen if c > 0]
@@ -166,7 +221,9 @@ def same_month_per_payday(
     out: dict[int, int] = {}
     for lo, hi in months:
         paydays = sum(
-            1 for _d in recurrence.occurrences(anchor, frequency, max(lo, first), hi, until=until)
+            1
+            for d in recurrence.occurrences(anchor, frequency, max(lo, first), hi, until=until)
+            if not paused(d, pauses)
         )
         if paydays:
             total = sum(c for d, c in seen if max(lo, first) <= d <= hi)
@@ -174,19 +231,34 @@ def same_month_per_payday(
     return out
 
 
-def same_month_totals(start: date, paid: Iterable[tuple[date, int]], today: date) -> dict[int, int]:
+def same_month_totals(
+    start: date,
+    paid: Iterable[tuple[date, int]],
+    today: date,
+    pauses: Sequence[Pause] = (),
+) -> dict[int, int]:
     """Irregular pay, as it went the same month last year (D77): by month
     number, what came in each of the last twelve whole months that it ran
     all of, from its start or its first payment if that came first. A month
     it started part way through, or before, is left out and expects a
     typical month, as are all of them until it has paid something in
-    them."""
+    them. A month paused in part (D87) is what its other days brought in,
+    as a whole month would at that rate; one paused throughout is left
+    out."""
     months = last_twelve_months(today)
     seen = [(d, c) for d, c in paid if months[0][0] <= d <= months[-1][1]]
     if not any(c > 0 for _d, c in seen):
         return {}
     began = min([start, *(d for d, _c in seen)])
-    return {lo.month: sum(c for d, c in seen if lo <= d <= hi) for lo, hi in months if began <= lo}
+    out: dict[int, int] = {}
+    for lo, hi in months:
+        if began > lo:
+            continue
+        days = (hi - lo).days + 1
+        running = open_days(lo, hi, pauses)
+        if running:
+            out[lo.month] = round_div(sum(c for d, c in seen if lo <= d <= hi) * days, running)
+    return out
 
 
 # ------------------------------------------------------------------ payslips

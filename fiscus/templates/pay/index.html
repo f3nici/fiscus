@@ -1,6 +1,12 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icon, help, titled, sheet %}
 {% block title %}Pay and payslips{% endblock %}
+{# A pause on a schedule's row (D87): under way, or the next to come. #}
+{% macro pause_note(p, today) -%}
+  {%- if p.start_date <= today -%}
+    {%- if p.end_date is none %}on hold since {{ p.start_date | d('dm') }}{% else %}paused until {{ p.end_date | d('dm') }}{% endif -%}
+  {%- elif p.end_date is none %}on hold from {{ p.start_date | d('dm') }}{% else %}paused {{ p.start_date | d('dm') }} to {{ p.end_date | d('dm') }}{% endif -%}
+{%- endmacro %}
 {% block content %}
   <div class="page-head">
     <div>
@@ -34,21 +40,32 @@
       <div class="card-head"><h2>Pay schedules</h2><button class="btn btn-sm" type="button" data-open="schedule-sheet">{{ icon('plus') }} Add</button></div>
       <ul class="list">
         {% for s in schedules %}
+          {% set p = pausing.get(s.id) %}
+          {# On hold: under way with no end, so nothing is coming. #}
+          {% set on_hold = p and p.start_date <= today and p.end_date is none %}
           <li>
             {% if s.frequency == 'irregular' %}
               <span class="grow">
                 <span class="title">{{ s.name }}</span>
-                <span class="text-xs muted">Irregular · {% if last_year.get(s.id) %}this month, as {{ today.strftime('%B') }} last year{% else %}a typical month, {{ 'the last year\'s average' if paid_any[s.id] else 'as you put it' }}{% endif %}{% if s.end_date %} · ends {{ s.end_date | d }}{% endif %}</span>
+                <span class="text-xs muted">Irregular · {% if last_year.get(s.id) %}this month, as {{ today.strftime('%B') }} last year{% else %}a typical month, {{ 'the last year\'s average' if paid_any[s.id] else 'as you put it' }}{% endif %}{% if s.end_date %} · ends {{ s.end_date | d }}{% endif %}{% if p %} · <a class="pause-note" href="/pay?pause={{ s.id }}">{{ pause_note(p, today) }}</a>{% endif %}</span>
               </span>
-              <span class="num pos">~{{ expected[s.id] | money }}</span>
+              <span class="num {{ 'muted' if on_hold else 'pos' }}">~{{ expected[s.id] | money }}</span>
             {% else %}
               <span class="grow">
                 <span class="title">{{ s.name }}</span>
-                <span class="text-xs muted">{{ s.frequency | capitalize }} · next {{ next[s.id] | d if next[s.id] else 'none' }}{% if s.end_date %} · ends {{ s.end_date | d }}{% endif %}{% if s.varies %} · varies, {% if last_year.get(s.id) %}as {{ (next[s.id] or today).strftime('%B') }} last year{% else %}{{ 'recent average' if average[s.id] != s.net_cents else 'your typical pay' }}{% endif %}{% endif %}</span>
+                <span class="text-xs muted">{{ s.frequency | capitalize }} · next {{ next[s.id] | d if next[s.id] else 'none' }}{% if s.end_date %} · ends {{ s.end_date | d }}{% endif %}{% if s.varies %} · varies, {% if last_year.get(s.id) %}as {{ (next[s.id] or today).strftime('%B') }} last year{% else %}{{ 'recent average' if average[s.id] != s.net_cents else 'your typical pay' }}{% endif %}{% endif %}{% if p %} · <a class="pause-note" href="/pay?pause={{ s.id }}">{{ pause_note(p, today) }}</a>{% endif %}</span>
               </span>
-              <span class="num pos">{% if s.varies %}~{% endif %}{{ expected[s.id] | money }}</span>
+              <span class="num {{ 'muted' if on_hold else 'pos' }}">{% if s.varies %}~{% endif %}{{ expected[s.id] | money }}</span>
             {% endif %}
             <a class="btn btn-sm" href="/pay?edit={{ s.id }}">Edit</a>
+            {% if p and p.start_date <= today %}
+              <form class="inline" method="post" action="/pay/pauses/{{ p.id }}/resume">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button class="btn btn-sm resume" type="submit">Resume</button>
+              </form>
+            {% else %}
+              <a class="btn btn-sm pause" href="/pay?pause={{ s.id }}">Pause</a>
+            {% endif %}
             {% if s.frequency == 'irregular' %}<a class="btn btn-sm btn-primary add-payment" href="/pay?payday=pay:{{ s.id }}#slip-form">Add a payment</a>{% endif %}
           </li>
         {% else %}
@@ -109,6 +126,50 @@
         </form>
       {% endif %}
       {% endcall %}
+      {% set pp = pausing_ps %}
+      {% if pp %}
+        {% call sheet('pause-sheet', 'Pause ' ~ pp.name, show=true) %}
+        {% if pause_rows %}
+          <ul class="list" id="pauses">
+            {% for r in pause_rows %}
+              {% set under_way = r.start_date <= today and (r.end_date is none or r.end_date >= today) %}
+              <li>
+                <span class="grow">
+                  <span class="title">{% if r.end_date is none %}From {{ r.start_date | d }}{% elif r.start_date == r.end_date %}{{ r.start_date | d }}{% else %}{{ r.start_date | d('dm') if r.start_date.year == r.end_date.year else r.start_date | d }} to {{ r.end_date | d }}{% endif %}</span>
+                  <span class="text-xs muted">{% if under_way %}Under way{% if r.end_date is none %}, until you resume it{% endif %}{% elif r.start_date > today %}{{ 'Until you resume it' if r.end_date is none else 'To come' }}{% else %}Over{% endif %}</span>
+                </span>
+                {% if under_way %}
+                  <form class="inline" method="post" action="/pay/pauses/{{ r.id }}/resume">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button class="btn btn-sm btn-primary" type="submit">Resume</button>
+                  </form>
+                {% endif %}
+                <a class="btn btn-sm" href="/pay?pause={{ pp.id }}&amp;change={{ r.id }}#pause-form">Change</a>
+                <form class="inline" method="post" action="/pay/pauses/{{ r.id }}/delete" data-confirm="Remove this pause? Its paydays expect pay again.">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button class="btn btn-sm btn-icon" type="submit" aria-label="Remove">{{ icon('x') }}</button>
+                </form>
+              </li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+        {% set ch = changing %}
+        {% if pause_rows %}<div class="divider">{{ 'change the pause' if ch else 'another pause' }}</div>{% endif %}
+        <form method="post" action="{{ '/pay/pauses/' ~ ch.id if ch else '/pay/schedules/' ~ pp.id ~ '/pauses' }}" id="pause-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="form-grid">
+            <div class="field"><span class="label"><label for="pause-from">No pay from</label>{% call help('pause', 'About pausing pay') %}Paydays from the first day to the last expect nothing, so the budget, forecast, calendar and tax estimate leave them out and no payslip is asked for. Irregular pay expects nothing on those days.<span class="p">Leave Until blank while a job is on hold, then resume it when pay starts again. If you are paid a week behind, start the pause a week later.</span><span class="p">A paused payday is not counted in an average, so pay that varies expects what it did before.</span>{% endcall %}</span>
+              <input class="input" type="date" id="pause-from" name="start_date" required value="{{ ch.start_date.isoformat() if ch else today.isoformat() }}">
+            </div>
+            <div class="field"><label class="label" for="pause-until">Until (optional)</label><input class="input" type="date" id="pause-until" name="end_date" value="{{ ch.end_date.isoformat() if ch and ch.end_date else '' }}"></div>
+          </div>
+          <div class="sheet-actions">
+            <button class="btn btn-primary" type="submit">{{ 'Save pause' if ch else 'Pause' }}</button>
+            {% if ch %}<a class="btn" href="/pay?pause={{ pp.id }}">Cancel</a>{% endif %}
+          </div>
+        </form>
+        {% endcall %}
+      {% endif %}
   </div>
 
       {% set f = form %}

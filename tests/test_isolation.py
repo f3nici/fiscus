@@ -27,6 +27,7 @@ from fiscus.models import (
     LoanRate,
     LoanRepayment,
     Owned,
+    PayPause,
     PaySchedule,
     Payslip,
     RecurringTransfer,
@@ -47,6 +48,7 @@ OWNED_TABLES = [
     'bills',
     'bill_payments',
     'pay_schedules',
+    'pay_pauses',
     'payslips',
     'loans',
     'loan_rates',
@@ -99,6 +101,7 @@ class Ids:
     goal_move: int
     group: int
     tax_payment: int
+    pause: int
 
 
 @pytest.fixture
@@ -197,6 +200,12 @@ def seeded(env: Env) -> tuple[CsrfClient, CsrfClient, Ids, User, User]:
         )
 
         a.post('/budget/groups', data={'name': 'Bills'})
+        # A holiday for A's pay, for B to try to change.
+        sid = db.execute(select(PaySchedule.id).where(PaySchedule.user_id == alex.id)).scalar()
+        a.post(
+            f'/pay/schedules/{sid}/pauses',
+            data={'start_date': '2026-12-20', 'end_date': '2027-01-05'},
+        )
         a.post(
             '/tax/payments',
             data={'amount': '250', 'quarter': '2026-07-01', 'paid_from': f'account:{acct}'},
@@ -224,6 +233,7 @@ def seeded(env: Env) -> tuple[CsrfClient, CsrfClient, Ids, User, User]:
             goal_move=one(GoalMove),
             group=one(BudgetGroup),
             tax_payment=one(TaxPayment),
+            pause=one(PayPause),
         )
     return a, b, ids, alex, blake
 
@@ -243,6 +253,8 @@ READS = [
     '/pay?slip={payslip}',
     '/pay?payday={schedule}:2026-10-02',
     '/pay?payday=pay:{schedule}',
+    '/pay?pause={schedule}',
+    '/pay?pause={schedule}&change={pause}',
     '/bills/import/{staged}',
     '/buckets/{goal}',
     '/tax?payment={tax_payment}',
@@ -278,6 +290,10 @@ WRITES: list[tuple[str, dict[str, Any]]] = [
         },
     ),
     ('/pay/schedules/{schedule}/no-pay', {'payday': '2026-10-02'}),
+    ('/pay/schedules/{schedule}/pauses', {'start_date': '2026-10-01'}),
+    ('/pay/pauses/{pause}', {'start_date': '2026-10-01'}),
+    ('/pay/pauses/{pause}/resume', {}),
+    ('/pay/pauses/{pause}/delete', {}),
     ('/pay/payments', {'schedule_id': '{schedule}', 'slip_id': '{payslip}'}),
     ('/payslips', {'date': '2026-10-02', 'net': '1', 'payday': 'pay:{schedule}'}),
     (

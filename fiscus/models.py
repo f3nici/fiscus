@@ -415,6 +415,22 @@ class PaySchedule(Base, Owned):
     seasonal: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
+class PayPause(Base, Owned):
+    """A spell a pay schedule pays nothing: a holiday, a job on hold (D87).
+    Its paydays, or irregular pay's days, from `start_date` to `end_date`
+    expect nothing; no `end_date` runs until it is resumed."""
+
+    __tablename__ = 'pay_pauses'
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)
+    schedule_id: Mapped[int] = mapped_column(
+        ForeignKey('pay_schedules.id', ondelete='CASCADE'), index=True
+    )
+    start_date: Mapped[date] = mapped_column(Date)
+    end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+
+
 class Payslip(Base, Owned):
     __tablename__ = 'payslips'
     # One payslip per payday of a schedule. Unlinked payslips are one-offs.

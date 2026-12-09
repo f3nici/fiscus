@@ -146,8 +146,9 @@ def build_input(db: Session, user: User, today: date, months: int) -> ForecastIn
             ref = item.schedule.id if item.schedule else None
             flows.append(Flow(item.when, target, item.net_cents, 'pay', item.label, ref))
     # Irregular pay has no paydays: a typical month spread over each day it
-    # runs (D74), or each month as it went last year (D77). Its days are kept
-    # so a scenario can change it by the month (D78).
+    # runs (D74), or each month as it went last year (D77), but for days
+    # paused (D87). Its days are kept so a scenario can change it by the
+    # month (D78).
     irregular: list[IrregularSpread] = []
     for e in expected:
         ps = e.schedule
@@ -158,7 +159,7 @@ def build_input(db: Session, user: User, today: date, months: int) -> ForecastIn
         last = end if ps.end_date is None else min(end, ps.end_date)
         if since > last:
             continue
-        irregular.append(IrregularSpread(ps.id, target, ps.name, since, last))
+        irregular.append(IrregularSpread(ps.id, target, ps.name, since, last, e.pauses))
         for day, cents in e.spread(since, last):
             flows.append(Flow(day, target, cents, 'irregular', ps.name, ps.id))
 
