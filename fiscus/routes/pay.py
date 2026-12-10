@@ -2,7 +2,8 @@
 
 A payslip records a payday of a schedule, is a payment of irregular pay
 (D74), or is a one-off. Recent paydays without one are asked for; a PDF, or
-several, fill in the figures.
+several, fill in the figures. A schedule can be paused for a holiday, or
+while a job is on hold, and expects nothing then (D87).
 """
 
 from __future__ import annotations
@@ -25,9 +26,11 @@ from fiscus.domain.pay import (
     MATCH_DAYS,
     IrregularPay,
     OpenPayday,
+    Pause,
     Unsure,
     match_irregular,
     match_paydays,
+    overlap,
 )
 from fiscus.domain.tax import fy_bounds
 from fiscus.domain.uploads import MAX_BYTES, ImportError_
@@ -42,7 +45,7 @@ from fiscus.forms import (
     req_date,
     text,
 )
-from fiscus.models import PAY_FREQUENCIES, Account, PaySchedule, Payslip, User
+from fiscus.models import PAY_FREQUENCIES, Account, PayPause, PaySchedule, Payslip, User
 from fiscus.money import fmt, fmt_plain
 from fiscus.services import ledger, pay
 from fiscus.services.access import get_owned, maybe_owned, owned
@@ -199,11 +202,8 @@ def _page(
     today = c.clock.today()
     expected = pay.schedules(db, user, today)
     schedules = [e.schedule for e in expected]
-    nxt = {s.id: recurrence.next_on_or_after(s.anchor_date, s.frequency, today) for s in schedules}
-    for s in schedules:
-        d = nxt[s.id]
-        if d is not None and s.end_date and d > s.end_date:
-            nxt[s.id] = None
+    # The next payday that is not paused (D87).
+    nxt = {e.schedule.id: e.next_payday(today) for e in expected}
     # What each is expected to pay next: its next payday, or irregular pay's
     # month under way, as the same month last year when it expects that (D77).
     shown = {e.schedule.id: e.on(nxt[e.schedule.id] or today) for e in expected}
@@ -268,11 +268,25 @@ def _page(
         if whenever
         else []
     )
+    # A pause under way, else the next to come, for each schedule (D87).
+    # Pauses never overlap, so the first not over is one or the other.
+    pausing: dict[int, PayPause] = {}
+    for row in db.execute(owned(PayPause, user).order_by(PayPause.start_date)).scalars():
+        if (row.end_date is None or row.end_date >= today) and row.schedule_id not in pausing:
+            pausing[row.schedule_id] = row
+    pausing_ps = maybe_owned(db, PaySchedule, int_or(request.query_params.get('pause')), user)
+    changing = maybe_owned(db, PayPause, int_or(request.query_params.get('change')), user)
+    if changing is not None and (pausing_ps is None or changing.schedule_id != pausing_ps.id):
+        changing = None
     return render(
         request,
         'pay/index.html',
         {
             'schedules': schedules,
+            'pausing': pausing,
+            'pausing_ps': pausing_ps,
+            'pause_rows': _pause_rows(db, user, pausing_ps, today) if pausing_ps else [],
+            'changing': changing,
             'expected': shown,
             'average': {e.schedule.id: e.net_cents for e in expected},
             'last_year': last_year,
@@ -512,6 +526,133 @@ def _saved_flash(slip: Payslip, today: Date, names: dict[int, str], moved: str =
 
 def _names(db: Session, user: User) -> dict[int, str]:
     return {s.id: s.name for s in db.execute(owned(PaySchedule, user)).scalars()}
+
+
+# Pauses that ended this long ago drop off the pause sheet; they are kept, as
+# averages and past budget months still read them.
+PAUSES_SHOWN_DAYS = 365
+
+
+def _pause_rows(db: Session, user: User, ps: PaySchedule, today: Date) -> list[PayPause]:
+    """A schedule's pauses for its sheet: under way or to come first, in
+    order, then those ended in the last year, latest first."""
+    since = today - timedelta(days=PAUSES_SHOWN_DAYS)
+    rows = (
+        db.execute(
+            owned(PayPause, user).where(
+                PayPause.schedule_id == ps.id,
+                (PayPause.end_date.is_(None)) | (PayPause.end_date >= since),
+            )
+        )
+        .scalars()
+        .all()
+    )
+
+    def order(r: PayPause) -> tuple[bool, int]:
+        over = r.end_date is not None and r.end_date < today
+        return over, -r.start_date.toordinal() if over else r.start_date.toordinal()
+
+    return sorted(rows, key=order)
+
+
+def _span(first: Date, last: Date | None) -> str:
+    if last is None:
+        return f'from {first.day} {first.strftime("%b %Y")}, until you resume it'
+    if first == last:
+        return f'on {first.day} {first.strftime("%b %Y")}'
+    return f'from {first.day} {first.strftime("%b %Y")} to {last.day} {last.strftime("%b %Y")}'
+
+
+def _pause_values(
+    db: Session, user: User, ps: PaySchedule, start: str, end: str, row: PayPause | None
+) -> tuple[Date, Date | None]:
+    """A pause's days from its form, refused where another pause of the same
+    pay has them already."""
+    first = req_date(start, 'No pay from')
+    last = ends_after(first, opt_date(end, 'Until'), 'Until')
+    others = [
+        Pause(r.start_date, r.end_date)
+        for r in db.execute(owned(PayPause, user).where(PayPause.schedule_id == ps.id)).scalars()
+        if row is None or r.id != row.id
+    ]
+    clash = overlap(others, first, last)
+    if clash is not None:
+        raise FormError(f'{ps.name} is already paused {_span(clash.first, clash.last)}')
+    return first, last
+
+
+@router.post('/pay/schedules/{schedule_id}/pauses')
+def add_pause(
+    schedule_id: int,
+    request: Request,
+    start_date: str = Form(...),
+    end_date: str = Form(''),
+    user: User = Depends(current_user),
+    db: Session = DB,
+) -> Response:
+    """Pause a pay schedule: its paydays from the first day to the last
+    expect nothing (D87)."""
+    ps = get_owned(db, PaySchedule, schedule_id, user)
+    try:
+        first, last = _pause_values(db, user, ps, start_date, end_date, None)
+    except FormError as exc:
+        return redirect(f'/pay?pause={ps.id}', flash=str(exc), request=request)
+    db.add(PayPause(user_id=user.id, schedule_id=ps.id, start_date=first, end_date=last))
+    return redirect('/pay', flash=f'{ps.name} paused {_span(first, last)}', request=request)
+
+
+@router.post('/pay/pauses/{pause_id}')
+def change_pause(
+    pause_id: int,
+    request: Request,
+    start_date: str = Form(...),
+    end_date: str = Form(''),
+    user: User = Depends(current_user),
+    db: Session = DB,
+) -> Response:
+    row = get_owned(db, PayPause, pause_id, user)
+    ps = get_owned(db, PaySchedule, row.schedule_id, user)
+    try:
+        first, last = _pause_values(db, user, ps, start_date, end_date, row)
+    except FormError as exc:
+        return redirect(f'/pay?pause={ps.id}&change={row.id}', flash=str(exc), request=request)
+    row.start_date, row.end_date = first, last
+    return redirect('/pay', flash=f'{ps.name} paused {_span(first, last)}', request=request)
+
+
+@router.post('/pay/pauses/{pause_id}/resume')
+def resume_pause(
+    pause_id: int,
+    request: Request,
+    user: User = Depends(current_user),
+    db: Session = DB,
+) -> Response:
+    """End a pause under way: pay is expected again from today. One that
+    began today is removed."""
+    row = get_owned(db, PayPause, pause_id, user)
+    ps = get_owned(db, PaySchedule, row.schedule_id, user)
+    today = ctx(request).clock.today()
+    if not Pause(row.start_date, row.end_date).covers(today):
+        return redirect('/pay', flash=f'{ps.name} is not paused today', request=request)
+    if row.start_date >= today:
+        db.delete(row)
+    else:
+        row.end_date = today - timedelta(days=1)
+    return redirect('/pay', flash=f'{ps.name} resumed from today', request=request)
+
+
+@router.post('/pay/pauses/{pause_id}/delete')
+def delete_pause(
+    pause_id: int,
+    request: Request,
+    user: User = Depends(current_user),
+    db: Session = DB,
+) -> Response:
+    """Remove a pause: its paydays expect pay again."""
+    row = get_owned(db, PayPause, pause_id, user)
+    ps = get_owned(db, PaySchedule, row.schedule_id, user)
+    db.delete(row)
+    return redirect(f'/pay?pause={ps.id}', flash='Pause removed', request=request)
 
 
 @router.post('/pay/schedules/{schedule_id}/no-pay')

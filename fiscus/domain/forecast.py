@@ -23,7 +23,7 @@ from typing import Any
 
 from fiscus.domain import recurrence
 from fiscus.domain.loan import LoanSim, LoanSpec
-from fiscus.domain.pay import spread
+from fiscus.domain.pay import Pause, spread
 from fiscus.money import round_div
 
 
@@ -40,14 +40,15 @@ class Flow:
 @dataclass(frozen=True)
 class IrregularSpread:
     """Irregular pay as the forecast spreads it (D74): its 'irregular' flows
-    go into `account_id` from `first` to `last`. A scenario's pay change to
-    it is by the month over the same days (D78)."""
+    go into `account_id` from `first` to `last`, but for days paused (D87).
+    A scenario's pay change to it is by the month over the same days (D78)."""
 
     schedule_id: int
     account_id: int
     label: str
     first: date
     last: date
+    pauses: tuple[Pause, ...] = ()
 
 
 @dataclass
@@ -351,7 +352,7 @@ def _by_the_month(
     """Irregular pay changed from `start` (D78): a new net is its month from
     then, spread a day at a time as a typical month is, in place of what was
     expected; a percentage scales its month (D79); a change adds that much a
-    month on top."""
+    month on top. A paused day (D87) still brings in nothing."""
     first = max(start, pay.first)
 
     def mine(f: Flow) -> bool:
@@ -365,7 +366,7 @@ def _by_the_month(
         flows = _scaled(flows, mine, factor)
     return flows + [
         Flow(day, pay.account_id, cents, 'irregular', pay.label, pay.schedule_id)
-        for day, cents in spread(monthly, first, pay.last)
+        for day, cents in spread(monthly, first, pay.last, pay.pauses)
     ]
 
 

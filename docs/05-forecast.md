@@ -64,7 +64,8 @@ today with real balances. Each later day applies:
    gives a payday its share of that month's pay, and irregular pay that
    month's takings over its days (`domain/pay.spread_by_month`), each
    month the last whole one of its name; a month without that history
-   takes the average. Unpaid bills overdue within the last 62 days
+   takes the average. A paused payday (D87) brings nothing unless a payslip
+   records it, and irregular pay brings nothing on a paused day. Unpaid bills overdue within the last 62 days
    (`bills.OVERDUE_CARRY_DAYS`) are assumed to go out tomorrow; the agenda
    lists them above today. So are loan repayments in that window that have
    fallen due and are not off their account yet (`loans.due`, D76): not

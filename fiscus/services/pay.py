@@ -9,6 +9,10 @@ each of them takes its typical month (`typical_month`) as it needs it.
 Pay that varies, or irregular pay, can expect what it paid the same month
 last year instead of its average (D77): `Expected.on` gives a payday, or a
 month, its figure.
+
+A pause (D87) takes paydays out: one in a pause expects nothing and is not
+asked for, unless a payslip already records it, and irregular pay brings in
+nothing on a paused day.
 """
 
 from __future__ import annotations
@@ -16,6 +20,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from fractions import Fraction
 
 from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
@@ -28,10 +33,13 @@ from fiscus.domain.pay import (
     LINK_DAYS,
     IrregularPay,
     OpenPayday,
+    Pause,
     expected_pay,
+    paused,
     window_days,
 )
-from fiscus.models import PaySchedule, Payslip, Transaction, User
+from fiscus.models import PayPause, PaySchedule, Payslip, Transaction, User
+from fiscus.money import round_div
 from fiscus.services import ledger
 from fiscus.services.access import owned
 
@@ -86,6 +94,22 @@ def follow(db: Session, clock: Clock, user: User, slip: Payslip) -> None:
     )
 
 
+def pauses(db: Session, user: User, ps: PaySchedule | None = None) -> dict[int, tuple[Pause, ...]]:
+    """Each schedule's pauses (D87), by schedule id, earliest first: one
+    schedule's, or every one's."""
+    q = owned(PayPause, user).order_by(PayPause.start_date, PayPause.id)
+    if ps is not None:
+        q = q.where(PayPause.schedule_id == ps.id)
+    out: dict[int, list[Pause]] = {}
+    for row in db.execute(q).scalars():
+        out.setdefault(row.schedule_id, []).append(Pause(row.start_date, row.end_date))
+    return {k: tuple(v) for k, v in out.items()}
+
+
+def _paused(db: Session, user: User, ps: PaySchedule) -> tuple[Pause, ...]:
+    return pauses(db, user, ps).get(ps.id, ())
+
+
 def is_irregular(ps: PaySchedule) -> bool:
     """Paid whenever it comes, with no paydays (D74)."""
     return ps.frequency == recurrence.IRREGULAR
@@ -107,11 +131,19 @@ def _last_year(db: Session, user: User, ps: PaySchedule, today: date) -> list[tu
     return [(s.date, s.net_cents) for s in payments(db, user, ps, since, today)]
 
 
-def typical_month(db: Session, user: User, ps: PaySchedule, today: date) -> int:
+def typical_month(
+    db: Session,
+    user: User,
+    ps: PaySchedule,
+    today: date,
+    stops: Sequence[Pause] | None = None,
+) -> int:
     """What an irregular pay brings in a typical month: the last year's
-    average, or the month typed in until it has paid anything (D74)."""
+    average over the days it was not paused (D87), or the month typed in
+    until it has paid anything (D74)."""
     paid = _last_year(db, user, ps, today)
-    return pay_domain.typical_month(ps.anchor_date, paid, today, ps.net_cents)
+    stops = _paused(db, user, ps) if stops is None else stops
+    return pay_domain.typical_month(ps.anchor_date, paid, today, ps.net_cents, stops)
 
 
 def averaged(db: Session, user: User, ps: PaySchedule, today: date) -> bool:
@@ -144,15 +176,23 @@ def irregular(db: Session, user: User) -> list[IrregularPay]:
     return [IrregularPay(ps.id, ps.name, tuple(sorted(employers.get(ps.id, ())))) for ps in found]
 
 
-def net_per_pay(db: Session, user: User, ps: PaySchedule, today: date) -> int:
+def net_per_pay(
+    db: Session,
+    user: User,
+    ps: PaySchedule,
+    today: date,
+    stops: Sequence[Pause] | None = None,
+) -> int:
     """What a payday is expected to pay; for irregular pay, a typical month.
-    The average, whether or not it expects the same month last year."""
+    The average, whether or not it expects the same month last year. Paused
+    paydays (D87) are left out of it."""
+    stops = _paused(db, user, ps) if stops is None else stops
     if is_irregular(ps):
-        return typical_month(db, user, ps, today)
+        return typical_month(db, user, ps, today, stops)
     if not ps.varies:
         return ps.net_cents
     return expected_pay(
-        ps.anchor_date, ps.frequency, deposits(db, user, ps, today), today, ps.net_cents
+        ps.anchor_date, ps.frequency, deposits(db, user, ps, today), today, ps.net_cents, stops
     )
 
 
@@ -162,16 +202,23 @@ def seasonal(ps: PaySchedule) -> bool:
     return ps.seasonal and (ps.varies or is_irregular(ps))
 
 
-def same_month(db: Session, user: User, ps: PaySchedule, today: date) -> dict[int, int]:
+def same_month(
+    db: Session,
+    user: User,
+    ps: PaySchedule,
+    today: date,
+    stops: Sequence[Pause] | None = None,
+) -> dict[int, int]:
     """What it paid the same month last year, by month number: a payday's
     share, or irregular pay's month. Empty unless it expects that (D77)."""
     if not seasonal(ps):
         return {}
+    stops = _paused(db, user, ps) if stops is None else stops
     months = pay_domain.last_twelve_months(today)
     first, last = months[0][0], months[-1][1]
     if is_irregular(ps):
         paid = [(s.date, s.net_cents) for s in payments(db, user, ps, first, last)]
-        return pay_domain.same_month_totals(ps.anchor_date, paid, today)
+        return pay_domain.same_month_totals(ps.anchor_date, paid, today, stops)
     slips = db.execute(
         owned(Payslip, user).where(
             Payslip.schedule_id == ps.id, Payslip.payday >= first, Payslip.payday <= last
@@ -183,6 +230,7 @@ def same_month(db: Session, user: User, ps: PaySchedule, today: date) -> dict[in
         [(s.payday, s.net_cents) for s in slips if s.payday is not None],
         today,
         ps.end_date,
+        stops,
     )
 
 
@@ -195,6 +243,28 @@ class Expected:
     net_cents: int  # the average (or as typed): per payday, or a typical month
     # By month number, the same month last year, when it expects that (D77).
     months: Mapping[int, int] = field(default_factory=dict)
+    # When it pays nothing (D87), earliest first.
+    pauses: tuple[Pause, ...] = ()
+
+    def paused(self, day: date) -> bool:
+        return paused(day, self.pauses)
+
+    def paydays(self, start: date, end: date) -> list[date]:
+        """Its paydays in [start, end] that no pause takes out."""
+        ps = self.schedule
+        return [
+            d
+            for d in recurrence.occurrences(
+                ps.anchor_date, ps.frequency, start, end, until=ps.end_date
+            )
+            if not self.paused(d)
+        ]
+
+    def next_payday(self, today: date) -> date | None:
+        """Its first payday from today that is not paused, within a year and
+        a bit; None once it has ended, or while it is on hold."""
+        found = self.paydays(today, today + timedelta(days=400))
+        return found[0] if found else None
 
     def on(self, day: date) -> int:
         """A payday on `day`, or irregular pay's month that `day` is in."""
@@ -206,14 +276,48 @@ class Expected:
 
     def spread(self, first: date, last: date) -> list[tuple[date, int]]:
         """Irregular pay over each day from `first` to `last`: a typical month,
-        or each month as it went last year, a whole month coming to it."""
+        or each month as it went last year, a whole month coming to it.
+        Nothing on a paused day (D87)."""
         if self.months:
-            return pay_domain.spread_by_month(self.months, self.net_cents, first, last)
-        return pay_domain.spread(self.net_cents, first, last)
+            return pay_domain.spread_by_month(self.months, self.net_cents, first, last, self.pauses)
+        return pay_domain.spread(self.net_cents, first, last, self.pauses)
+
+    def runs(self, start: date, end: date) -> bool:
+        """Whether it runs on some day in [start, end] that is not paused."""
+        ps = self.schedule
+        lo = max(start, ps.anchor_date)
+        hi = end if ps.end_date is None else min(end, ps.end_date)
+        return lo <= hi and pay_domain.open_days(lo, hi, self.pauses) > 0
+
+    def share(self, start: date, end: date) -> Fraction:
+        """The share of [start, end] not paused (D87)."""
+        days = (end - start).days + 1
+        return Fraction(pay_domain.open_days(start, end, self.pauses), days)
+
+    def month(self, start: date, end: date) -> int:
+        """Irregular pay over a budget month, [start, end]: a typical month,
+        or what its days brought in last year (D77), less its paused days
+        (D87) at the same rate."""
+        if self.as_last_year(start) or self.as_last_year(end):
+            return sum(c for _d, c in self.spread(start, end))
+        share = self.share(start, end)
+        return round_div(self.net_cents * share.numerator, share.denominator)
 
 
-def expected(db: Session, user: User, ps: PaySchedule, today: date) -> Expected:
-    return Expected(ps, net_per_pay(db, user, ps, today), same_month(db, user, ps, today))
+def expected(
+    db: Session,
+    user: User,
+    ps: PaySchedule,
+    today: date,
+    stops: Sequence[Pause] | None = None,
+) -> Expected:
+    stops = _paused(db, user, ps) if stops is None else stops
+    return Expected(
+        ps,
+        net_per_pay(db, user, ps, today, stops),
+        same_month(db, user, ps, today, stops),
+        tuple(stops),
+    )
 
 
 def schedules(db: Session, user: User, today: date) -> list[Expected]:
@@ -221,7 +325,8 @@ def schedules(db: Session, user: User, today: date) -> list[Expected]:
     found: Sequence[PaySchedule] = (
         db.execute(owned(PaySchedule, user).order_by(PaySchedule.name)).scalars().all()
     )
-    return [expected(db, user, ps, today) for ps in found]
+    stops = pauses(db, user)
+    return [expected(db, user, ps, today, stops.get(ps.id, ())) for ps in found]
 
 
 @dataclass(frozen=True)
@@ -256,7 +361,8 @@ def items(
     expected: list[Expected] | None = None,
 ) -> list[PayItem]:
     """Pay in [start, end] by the date it is paid, in date order: paydays
-    (their payslip's figures once in), irregular pay's payments and one-offs."""
+    (their payslip's figures once in), irregular pay's payments and one-offs.
+    A paused payday (D87) is left out, unless a payslip records it."""
     expected = schedules(db, user, today) if expected is None else expected
     paid_whenever = {e.schedule.id: e.schedule for e in expected if is_irregular(e.schedule)}
     pad = timedelta(days=LINK_DAYS)
@@ -282,6 +388,8 @@ def items(
             ps.anchor_date, ps.frequency, start - pad, end + pad, until=ps.end_date
         ):
             slip = linked.pop((ps.id, d), None)
+            if slip is None and e.paused(d):
+                continue
             when = slip.date if slip else d
             if start <= when <= end:
                 net = e.on(d)
@@ -299,8 +407,10 @@ def items(
 def open_paydays(
     db: Session, user: User, start: date, end: date, except_slip: int | None = None
 ) -> list[OpenPayday]:
-    """Schedule paydays in [start, end] that no payslip records yet."""
+    """Schedule paydays in [start, end] that no payslip records yet. A paused
+    one (D87) is not asked for."""
     found = db.execute(owned(PaySchedule, user).order_by(PaySchedule.name)).scalars().all()
+    stops = pauses(db, user)
     taken = {
         (s.schedule_id, s.payday)
         for s in db.execute(
@@ -320,7 +430,7 @@ def open_paydays(
         OpenPayday(ps.id, d, ps.name, tuple(sorted(employers.get(ps.id, ()))))
         for ps in found
         for d in recurrence.occurrences(ps.anchor_date, ps.frequency, start, end, until=ps.end_date)
-        if (ps.id, d) not in taken
+        if (ps.id, d) not in taken and not paused(d, stops.get(ps.id, ()))
     ]
     out.sort(key=lambda o: (o.payday, o.name))
     return out
