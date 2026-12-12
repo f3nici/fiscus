@@ -99,6 +99,7 @@ def budget_page(
             'bill_cycles': budgeting.bill_cycles(db, user, start),
             'spread_pay': budgeting.spread_pay(db, user, start, end, today),
             'irregular': budgeting.irregular_pay(db, user, start, end, today),
+            'kept_out': budgeting.kept_out(db, user, start, end),
             'pace': history.pace(db, user, today) if start <= today <= end else None,
         },
     )

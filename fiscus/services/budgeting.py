@@ -660,11 +660,12 @@ def spread_pay(db: Session, user: User, start: date, end: date, today: date) -> 
     """Quarterly pay as a monthly amount (its expected net x 4 / 12), for every
     such schedule running in the period. Spread, it keeps its average even
     when its paydays expect the same month last year (D77). Days paused
-    (D87) take their share off it."""
+    (D87) take their share off it; pay kept out of the budget (D88) adds
+    nothing."""
     total = 0
     for e in pay.schedules(db, user, today):
         ps = e.schedule
-        if ps.frequency not in SPREAD_PAY or not pay.runs(ps, start, end):
+        if ps.frequency not in SPREAD_PAY or not ps.in_budget or not pay.runs(ps, start, end):
             continue
         share = e.share(start, end)
         monthly = recurrence.monthly_equivalent(e.net_cents, ps.frequency)
@@ -692,13 +693,13 @@ def irregular_pay(db: Session, user: User, start: date, end: date, today: date) 
     is more; a month gone by counts only what came in, so a lean one shows
     as one. A pay that has ended, or not yet started, or is paused for the
     rest of the month (D87), counts what came; days paused take their share
-    off its typical month.
+    off its typical month. Pay kept out of the budget (D88) is left out.
     Expecting the same month last year (D77), the month expects what its
     days brought in then, as the forecast spreads it."""
     out: list[Irregular] = []
     for e in pay.schedules(db, user, today):
         ps = e.schedule
-        if not pay.is_irregular(ps):
+        if not pay.is_irregular(ps) or not ps.in_budget:
             continue
         received = sum(s.net_cents for s in pay.payments(db, user, ps, start, end))
         still = end >= today and e.runs(max(start, today), end)
@@ -711,17 +712,33 @@ def irregular_pay(db: Session, user: User, start: date, end: date, today: date) 
     return out
 
 
+def kept_out(db: Session, user: User, start: date, end: date) -> list[PaySchedule]:
+    """Pay running in the period that the budget leaves out, as it all goes
+    to tax or savings (D88), by name."""
+    return [
+        ps
+        for ps in db.execute(
+            owned(PaySchedule, user)
+            .where(PaySchedule.in_budget.is_(False))
+            .order_by(PaySchedule.name)
+        ).scalars()
+        if pay.runs(ps, start, end)
+    ]
+
+
 def expected_pay(db: Session, user: User, start: date, end: date, today: date) -> int:
     """Net pay in the period: every payday (its payslip's net once recorded),
     one-off payslips still to come and irregular pay (`irregular_pay`). Past
     one-offs are left out: before paydays were recorded, a past payslip was
     usually a regular pay already counted. Quarterly pay counts a month's
-    share each month (`spread_pay`)."""
+    share each month (`spread_pay`). Pay kept out of the budget, as it all
+    goes to tax or savings, counts nothing (D88)."""
     paydays = sum(
         i.net_cents
         for i in pay.items(db, user, start, end, today)
         if (
             i.schedule is not None
+            and i.schedule.in_budget
             and i.schedule.frequency not in SPREAD_PAY
             and not pay.is_irregular(i.schedule)
         )

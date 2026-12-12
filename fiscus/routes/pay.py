@@ -332,6 +332,8 @@ def save_schedule(
     account_id: int = Form(0),
     varies: str = Form(''),
     seasonal: str = Form(''),
+    # Pay that all goes to tax or savings, kept out of the budget (D88).
+    out_of_budget: str = Form(''),
     # No longer on the form (D25 hid transactions); saving from it clears any old text.
     match_text: str = Form(''),
     user: User = Depends(current_user),
@@ -356,6 +358,7 @@ def save_schedule(
             end_date=ends_after(anchor, opt_date(end_date, 'End date')),
             varies=(varies == 'on' or by_month) and not whenever,
             seasonal=by_month,
+            in_budget=out_of_budget != 'on',
             match_text='' if whenever else ' '.join(match_text.split())[:120],
         )
     except FormError as exc:

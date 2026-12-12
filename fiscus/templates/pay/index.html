@@ -47,15 +47,15 @@
             {% if s.frequency == 'irregular' %}
               <span class="grow">
                 <span class="title">{{ s.name }}</span>
-                <span class="text-xs muted">Irregular · {% if last_year.get(s.id) %}this month, as {{ today.strftime('%B') }} last year{% else %}a typical month, {{ 'the last year\'s average' if paid_any[s.id] else 'as you put it' }}{% endif %}{% if s.end_date %} · ends {{ s.end_date | d }}{% endif %}{% if p %} · <a class="pause-note" href="/pay?pause={{ s.id }}">{{ pause_note(p, today) }}</a>{% endif %}</span>
+                <span class="text-xs muted">Irregular · {% if last_year.get(s.id) %}this month, as {{ today.strftime('%B') }} last year{% else %}a typical month, {{ 'the last year\'s average' if paid_any[s.id] else 'as you put it' }}{% endif %}{% if s.end_date %} · ends {{ s.end_date | d }}{% endif %}{% if not s.in_budget %} · <span class="kept-out">not in the budget</span>{% endif %}{% if p %} · <a class="pause-note" href="/pay?pause={{ s.id }}">{{ pause_note(p, today) }}</a>{% endif %}</span>
               </span>
-              <span class="num {{ 'muted' if on_hold else 'pos' }}">~{{ expected[s.id] | money }}</span>
+              <span class="num {{ 'muted' if on_hold or not s.in_budget else 'pos' }}">~{{ expected[s.id] | money }}</span>
             {% else %}
               <span class="grow">
                 <span class="title">{{ s.name }}</span>
-                <span class="text-xs muted">{{ s.frequency | capitalize }} · next {{ next[s.id] | d if next[s.id] else 'none' }}{% if s.end_date %} · ends {{ s.end_date | d }}{% endif %}{% if s.varies %} · varies, {% if last_year.get(s.id) %}as {{ (next[s.id] or today).strftime('%B') }} last year{% else %}{{ 'recent average' if average[s.id] != s.net_cents else 'your typical pay' }}{% endif %}{% endif %}{% if p %} · <a class="pause-note" href="/pay?pause={{ s.id }}">{{ pause_note(p, today) }}</a>{% endif %}</span>
+                <span class="text-xs muted">{{ s.frequency | capitalize }} · next {{ next[s.id] | d if next[s.id] else 'none' }}{% if s.end_date %} · ends {{ s.end_date | d }}{% endif %}{% if s.varies %} · varies, {% if last_year.get(s.id) %}as {{ (next[s.id] or today).strftime('%B') }} last year{% else %}{{ 'recent average' if average[s.id] != s.net_cents else 'your typical pay' }}{% endif %}{% endif %}{% if not s.in_budget %} · <span class="kept-out">not in the budget</span>{% endif %}{% if p %} · <a class="pause-note" href="/pay?pause={{ s.id }}">{{ pause_note(p, today) }}</a>{% endif %}</span>
               </span>
-              <span class="num {{ 'muted' if on_hold else 'pos' }}">{% if s.varies %}~{% endif %}{{ expected[s.id] | money }}</span>
+              <span class="num {{ 'muted' if on_hold or not s.in_budget else 'pos' }}">{% if s.varies %}~{% endif %}{{ expected[s.id] | money }}</span>
             {% endif %}
             <a class="btn btn-sm" href="/pay?edit={{ s.id }}">Edit</a>
             {% if p and p.start_date <= today %}
@@ -100,7 +100,7 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <div class="form-grid">
           <div class="field"><label class="label" for="ps-name">Name</label><input class="input" id="ps-name" name="name" required maxlength="80" value="{{ e.name if e else 'Salary' }}"></div>
-          <div class="field"><span class="label"><label for="ps-freq">How often</label>{% call help('schedule', 'About pay schedules') %}Gross and tax are for the tax estimate. Left blank, it uses this job's payslips once there are some, and until then counts the pay as having no tax taken out, as for contract work.<span class="p">Irregular is for pay with no set days, such as pay from your own business. Put in each payment as it comes. The budget, forecast and tax estimate expect a typical month: the average of the last year, or what you put here until it has paid anything.</span><span class="p">Pay that varies, or irregular pay, can expect what it paid the same month last year instead, from its payslips, so a quiet January or a busy December shows as one. A payday with no payslip counts as nothing paid, and a month from before its first payslip expects the average.</span>{% endcall %}</span>
+          <div class="field"><span class="label"><label for="ps-freq">How often</label>{% call help('schedule', 'About pay schedules') %}Gross and tax are for the tax estimate. Left blank, it uses this job's payslips once there are some, and until then counts the pay as having no tax taken out, as for contract work.<span class="p">Irregular is for pay with no set days, such as pay from your own business. Put in each payment as it comes. The budget, forecast and tax estimate expect a typical month: the average of the last year, or what you put here until it has paid anything.</span><span class="p">Pay that varies, or irregular pay, can expect what it paid the same month last year instead, from its payslips, so a quiet January or a busy December shows as one. A payday with no payslip counts as nothing paid, and a month from before its first payslip expects the average.</span><span class="p">Pay that all goes to tax or savings, so none of it is there to spend, can be kept out of the budget: Expected to earn leaves it out. The forecast still puts it in the account it is paid into, the tax estimate still counts it, and its payslips are still asked for.</span>{% endcall %}</span>
             <select class="input" id="ps-freq" name="frequency">{% for f in freqs %}<option value="{{ f }}" {{ 'selected' if (e and e.frequency == f) or (not e and f == 'fortnightly') else '' }}>{{ 'Irregular (whenever it comes)' if f == 'irregular' else f | capitalize }}</option>{% endfor %}</select>
           </div>
           <div class="field"><label class="label" for="ps-anchor">A payday (irregular: when it started)</label><input class="input" type="date" id="ps-anchor" name="anchor_date" required value="{{ e.anchor_date.isoformat() if e else today.isoformat() }}"></div>
@@ -113,6 +113,7 @@
           <div class="field"><label class="label" for="ps-end">Ends (optional)</label><input class="input" type="date" id="ps-end" name="end_date" value="{{ e.end_date.isoformat() if e and e.end_date else '' }}"></div>
           <label class="check full"><input type="checkbox" name="varies" {{ 'checked' if e and e.varies else '' }}> The amount varies (casual or shift work)</label>
           <label class="check full"><input type="checkbox" name="seasonal" {{ 'checked' if e and e.seasonal else '' }}> Expect what it paid the same month last year, not the average</label>
+          <label class="check full"><input type="checkbox" name="out_of_budget" {{ 'checked' if e and not e.in_budget else '' }}> Leave out of expected to earn</label>
         </div>
         <div class="row">
           <button class="btn btn-primary" type="submit">Save</button>

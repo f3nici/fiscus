@@ -934,6 +934,81 @@ def test_pay_paused_on_a_phone(server: tuple[str, Any], browser: Any) -> None:
     context.close()
 
 
+def test_pay_kept_out_of_the_budget_on_a_phone(server: tuple[str, Any], browser: Any) -> None:
+    """Pay that all goes to tax or savings, kept out of the budget (D88):
+    ticked in its sheet, marked on its row, left out of Expected to earn and
+    named in its note, on a phone with a clean console."""
+    base, ctx = server
+    with ctx.sessions() as db:
+        alex = create_user(db, ctx.clock, 'alex', 'Alex', is_admin=True)
+        token = auth_service.start_session(
+            db, ctx.settings, ctx.clock, alex, 'test', '127.0.0.1', 'pytest'
+        )
+        db.commit()
+    today = ctx.clock.today()
+    context = browser.new_context(
+        viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True
+    )
+    context.add_cookies([{'name': ctx.settings.session_cookie, 'value': token, 'url': base}])
+    page = context.new_page()
+    errors: list[str] = []
+    page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    fits = 'document.documentElement.scrollWidth <= document.documentElement.clientWidth'
+    shots = os.environ.get('FISCUS_SHOTS')
+
+    page.goto(f'{base}/pay')
+    csrf = next(c['value'] for c in context.cookies() if c['name'] == ctx.settings.csrf_cookie)
+    # Monthly from today: one payday each in this budget month.
+    for name, net in (('Salary', '4000'), ('Tutoring', '1200')):
+        resp = page.request.post(
+            f'{base}/pay/schedules',
+            form={
+                'name': name,
+                'frequency': 'monthly',
+                'anchor_date': today.isoformat(),
+                'net': net,
+            },
+            headers={'X-CSRF-Token': csrf},
+            max_redirects=0,
+        )
+        assert resp.status == 303
+    earn = page.locator('.stat:has-text("Expected to earn") .value')
+    page.goto(f'{base}/budget')
+    assert earn.inner_text() == '$5,200.00'
+
+    page.goto(f'{base}/pay')
+    row = page.locator('li:has-text("Monthly"):has-text("Tutoring")')
+    row.locator('a:has-text("Edit")').click()
+    box = page.locator('#schedule-sheet input[name="out_of_budget"]')
+    box.wait_for(state='visible')
+    assert not box.is_checked()
+    box.check()
+    if shots:
+        page.screenshot(path=f'{shots}/kept-out-form.png')
+    page.click('#schedule-sheet button[type=submit]:has-text("Save")')
+    page.wait_for_selector('[data-flash]:has-text("Pay schedule saved")', state='attached')
+    assert 'not in the budget' in row.inner_text()
+    assert (
+        'not in the budget'
+        not in page.locator('li:has-text("Monthly"):has-text("Salary")').inner_text()
+    )
+    assert page.evaluate(fits)
+
+    page.goto(f'{base}/budget')
+    assert earn.inner_text() == '$4,000.00'
+    page.tap('button[popovertarget="help-earn"]')
+    note = page.locator('#help-earn')
+    note.wait_for(state='visible')
+    assert 'Left out, as it all goes to tax or savings: Tutoring.' in note.inner_text()
+    assert page.evaluate(fits)
+    if shots:
+        page.wait_for_timeout(300)  # once it has faded in
+        page.screenshot(path=f'{shots}/kept-out-budget.png')
+    assert errors == [], errors
+    context.close()
+
+
 def test_bas_payment_on_a_phone(server: tuple[str, Any], browser: Any) -> None:
     """A BAS payment (D75) put in on the Tax page out of the tax goal, on a
     phone, with nothing scrolling sideways and a clean console."""
