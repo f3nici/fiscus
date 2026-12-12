@@ -13,6 +13,7 @@ the short version.
 - [Irregular pay](#irregular-pay)
 - [Pay that changes with the time of year](#pay-that-changes-with-the-time-of-year)
 - [Pausing pay](#pausing-pay)
+- [Pay you do not spend](#pay-you-do-not-spend)
 - [Home loan repayments](#home-loan-repayments)
 - [Tax paid with your BAS](#tax-paid-with-your-bas)
 - [Reminders with ntfy](#reminders-with-ntfy)
@@ -379,6 +380,23 @@ pause sheet, where each pause can be changed or removed and another added.
 While one is under way the row has **Resume**: pay is expected again from
 today, and the days before stay paused. A pause cannot share a day with
 another of the same pay.
+
+## Pay you do not spend
+
+Some pay never reaches the spending account: a job whose pay all goes to the
+tax money or into savings. Edit its pay schedule on the Pay page and tick
+**Leave it out of expected to earn**.
+
+- The budget's Expected to earn, and Unbudgeted with it, leave it out, so
+  the budget does not count it as money to spend. Its note behind the
+  question mark names the pay left out.
+- The budget's history leaves its payslips out of In.
+- Everything else still counts it: the forecast puts it in the account it is
+  paid into, the calendar shows its paydays, the tax estimate counts it as
+  income, and its payslips are still asked for.
+
+Its row on the Pay page says **not in the budget**. Untick the box to count
+it again.
 
 ## Home loan repayments
 

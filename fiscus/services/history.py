@@ -4,9 +4,10 @@ the last (D80).
 
 Out is what the budget counts as spent: spending taken off by hand, bills
 marked paid (by due date, at what was paid, D57) and home loan repayments
-made, as the budget page's Spent so far has them. In is payslips by their date
-and income taken off an income line. A month before records began (the first
-spend or bill marked paid) has no figures rather than nothing.
+made, as the budget page's Spent so far has them. In is payslips by their date,
+but for pay kept out of the budget (D88), and income taken off an income line.
+A month before records began (the first spend or bill marked paid) has no
+figures rather than nothing.
 """
 
 from __future__ import annotations
@@ -14,12 +15,21 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from fiscus.domain import history as H
 from fiscus.domain import recurrence
-from fiscus.models import Bill, BillPayment, BudgetSpend, Category, GoalMove, Payslip, User
+from fiscus.models import (
+    Bill,
+    BillPayment,
+    BudgetSpend,
+    Category,
+    GoalMove,
+    PaySchedule,
+    Payslip,
+    User,
+)
 from fiscus.money import round_div
 from fiscus.services import budgeting, ledger, loans
 
@@ -220,8 +230,14 @@ def history(db: Session, user: User, today: date, count: int = COUNT) -> History
         (
             (d, 0, cents)
             for d, cents in db.execute(
-                select(Payslip.date, Payslip.net_cents).where(
-                    Payslip.user_id == user.id, Payslip.date >= lo, Payslip.date <= hi
+                select(Payslip.date, Payslip.net_cents)
+                .outerjoin(PaySchedule, PaySchedule.id == Payslip.schedule_id)
+                .where(
+                    Payslip.user_id == user.id,
+                    Payslip.date >= lo,
+                    Payslip.date <= hi,
+                    # Pay kept out of the budget is not money in for it (D88).
+                    or_(PaySchedule.id.is_(None), PaySchedule.in_budget.is_(True)),
                 )
             )
         ),

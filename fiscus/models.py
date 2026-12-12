@@ -413,6 +413,9 @@ class PaySchedule(Base, Owned):
     # Pay that varies, or irregular pay, expecting what it paid the same
     # month last year rather than its average (D77).
     seasonal: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Off for pay that all goes to tax or savings: the budget leaves it out
+    # of what it expects to earn (D88). The forecast and tax still count it.
+    in_budget: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
 class PayPause(Base, Owned):
