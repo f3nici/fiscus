@@ -385,7 +385,7 @@ another of the same pay.
 
 Some pay never reaches the spending account: a job whose pay all goes to the
 tax money or into savings. Edit its pay schedule on the Pay page and tick
-**Leave it out of expected to earn**.
+**Leave out of expected to earn**.
 
 - The budget's Expected to earn, and Unbudgeted with it, leave it out, so
   the budget does not count it as money to spend. Its note behind the

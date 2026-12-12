@@ -113,7 +113,7 @@
           <div class="field"><label class="label" for="ps-end">Ends (optional)</label><input class="input" type="date" id="ps-end" name="end_date" value="{{ e.end_date.isoformat() if e and e.end_date else '' }}"></div>
           <label class="check full"><input type="checkbox" name="varies" {{ 'checked' if e and e.varies else '' }}> The amount varies (casual or shift work)</label>
           <label class="check full"><input type="checkbox" name="seasonal" {{ 'checked' if e and e.seasonal else '' }}> Expect what it paid the same month last year, not the average</label>
-          <label class="check full"><input type="checkbox" name="out_of_budget" {{ 'checked' if e and not e.in_budget else '' }}> Leave it out of expected to earn (it all goes to tax or savings)</label>
+          <label class="check full"><input type="checkbox" name="out_of_budget" {{ 'checked' if e and not e.in_budget else '' }}> Leave out of expected to earn</label>
         </div>
         <div class="row">
           <button class="btn btn-primary" type="submit">Save</button>
