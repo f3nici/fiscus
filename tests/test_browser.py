@@ -251,7 +251,7 @@ def test_passkey_signup_browse_and_offline(server: tuple[str, Any], browser: Any
         '[data-flash]:has-text("Old budget cleared (2 lines)")', state='attached'
     )
     # Car rego came back from the file at its own amount, not the old $900.
-    table = page.inner_text('main table')
+    table = page.inner_text('#lines table')
     assert 'Saving up $1,109.00 every year' in table and '$900.00' not in table
     page.goto(f'{base}/accounts')
     page.click('button[data-open="balances-sheet"]')
@@ -410,6 +410,13 @@ def test_passkey_signup_browse_and_offline(server: tuple[str, Any], browser: Any
             return out;
         }""")
         assert not wide, (path, wide)
+
+    # The budget's months ahead (D91): this month and three more, each opening
+    # its budget month, where the estimate stands in for Free in accounts now.
+    page.goto(f'{base}/budget')
+    assert page.locator('#ahead tbody tr').count() == 4
+    page.click('#ahead tbody tr:nth-child(2) a')
+    page.wait_for_selector('.stat:has-text("Free at month end") .pill-estimate')
 
     # Narrow screen: the calendar opens on the month, as it does on a wide one.
     page.goto(f'{base}/calendar')

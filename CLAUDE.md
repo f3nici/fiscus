@@ -28,7 +28,9 @@ able to be a percentage (D79), its trend and what is free to spend as the budget
 turned off staying off (D46, D47, D50, D51); the budget (each line its
 bills plus an estimate on top, D64; a line's entries in its Edit panel,
 moved or changed there, D72; day-to-day spending against last month to the
-same day, D80; twelve budget months side by side with each line's pace, D81);
+same day, D80; twelve budget months side by side with each line's pace, D81; the month
+under way and the next three, each free at its end and how low the accounts
+go in it, D91);
 bill import; bills' yearly total (D82); the tax estimate, each job taxed on its own figures (D38)
 and the low income tax offset in (D89),
 less tax paid with a BAS, counted in its quarter's year (D75); the
