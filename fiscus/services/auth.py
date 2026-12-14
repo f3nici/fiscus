@@ -79,7 +79,7 @@ def start_session(
     return token
 
 
-# How long a passkey proved lets a session add or revoke one (D88).
+# How long a passkey proved lets a session add or revoke one (D90).
 CONFIRMED_FOR = timedelta(minutes=10)
 
 

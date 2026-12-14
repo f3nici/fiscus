@@ -93,7 +93,7 @@ class AuthSession(Base):
     ip: Mapped[str] = mapped_column(String(64), default='')
     user_agent: Mapped[str] = mapped_column(String(255), default='')
     # When it last proved a passkey: at sign-in, or confirming before a
-    # passkey is added or revoked (D88).
+    # passkey is added or revoked (D90).
     verified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
@@ -416,6 +416,25 @@ class PaySchedule(Base, Owned):
     # Pay that varies, or irregular pay, expecting what it paid the same
     # month last year rather than its average (D77).
     seasonal: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Off for pay that all goes to tax or savings: the budget leaves it out
+    # of what it expects to earn (D88). The forecast and tax still count it.
+    in_budget: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class PayPause(Base, Owned):
+    """A spell a pay schedule pays nothing: a holiday, a job on hold (D87).
+    Its paydays, or irregular pay's days, from `start_date` to `end_date`
+    expect nothing; no `end_date` runs until it is resumed."""
+
+    __tablename__ = 'pay_pauses'
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)
+    schedule_id: Mapped[int] = mapped_column(
+        ForeignKey('pay_schedules.id', ondelete='CASCADE'), index=True
+    )
+    start_date: Mapped[date] = mapped_column(Date)
+    end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
 
 
 class Payslip(Base, Owned):

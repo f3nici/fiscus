@@ -850,6 +850,166 @@ def test_irregular_pay_on_a_phone(server: tuple[str, Any], browser: Any) -> None
     context.close()
 
 
+def test_pay_paused_on_a_phone(server: tuple[str, Any], browser: Any) -> None:
+    """Pay paused (D87): a holiday set from the row's Pause, changed from its
+    note, and a job on hold resumed, on a phone with a clean console."""
+    base, ctx = server
+    with ctx.sessions() as db:
+        alex = create_user(db, ctx.clock, 'alex', 'Alex', is_admin=True)
+        token = auth_service.start_session(
+            db, ctx.settings, ctx.clock, alex, 'test', '127.0.0.1', 'pytest'
+        )
+        db.commit()
+    today = ctx.clock.today()
+    context = browser.new_context(
+        viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True
+    )
+    context.add_cookies([{'name': ctx.settings.session_cookie, 'value': token, 'url': base}])
+    page = context.new_page()
+    errors: list[str] = []
+    page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    fits = 'document.documentElement.scrollWidth <= document.documentElement.clientWidth'
+    shots = os.environ.get('FISCUS_SHOTS')
+
+    page.goto(f'{base}/pay')
+    csrf = next(c['value'] for c in context.cookies() if c['name'] == ctx.settings.csrf_cookie)
+    for name in ('Salary', 'Cafe shifts'):
+        resp = page.request.post(
+            f'{base}/pay/schedules',
+            form={
+                'name': name,
+                'frequency': 'weekly',
+                'anchor_date': today.isoformat(),
+                'net': '900',
+            },
+            headers={'X-CSRF-Token': csrf},
+            max_redirects=0,
+        )
+        assert resp.status == 303
+
+    page.goto(f'{base}/pay')
+    page.click('li:has-text("Salary") a.pause')
+    page.wait_for_selector('#pause-sheet-title:has-text("Pause Salary")')
+    first, last = today + timedelta(days=14), today + timedelta(days=27)
+    page.fill('#pause-from', first.isoformat())
+    page.fill('#pause-until', last.isoformat())
+    assert page.evaluate(fits)
+    if shots:
+        page.screenshot(path=f'{shots}/pause.png')
+    page.click('#pause-form button[type=submit]')
+    page.wait_for_selector('[data-flash]:has-text("Salary paused from")', state='attached')
+    note = page.locator('li:has-text("Salary") a.pause-note')
+    assert note.inner_text() == f'paused {first.day} {first:%b} to {last.day} {last:%b}'
+
+    # Changed from its note: the sheet lists it, and Change fills the form.
+    note.click()
+    page.wait_for_selector('#pauses')
+    page.click('#pauses a:has-text("Change")')
+    page.wait_for_selector('#pause-sheet button[type=submit]:has-text("Save pause")')
+    assert page.input_value('#pause-until') == last.isoformat()
+    later = last + timedelta(days=7)
+    page.fill('#pause-until', later.isoformat())
+    page.click('#pause-form button[type=submit]')
+    page.wait_for_selector('[data-flash]:has-text("Salary paused from")', state='attached')
+    assert f'to {later.day} {later:%b}' in note.inner_text()
+
+    # The cafe on hold from today, until it is resumed.
+    page.click('li:has-text("Cafe shifts") a.pause')
+    page.wait_for_selector('#pause-sheet-title:has-text("Pause Cafe shifts")')
+    page.click('#pause-form button[type=submit]')
+    page.wait_for_selector('[data-flash]:has-text("until you resume it")', state='attached')
+    # The schedule's row, not the payslip asked for beside it.
+    cafe = page.locator('li:has-text("Weekly"):has-text("Cafe shifts")')
+    assert f'on hold since {today.day} {today:%b}' in cafe.inner_text()
+    assert 'next none' in cafe.inner_text()
+    assert page.evaluate(fits)
+    if shots:
+        page.screenshot(path=f'{shots}/paused.png', full_page=True)
+    cafe.locator('button:has-text("Resume")').click()
+    page.wait_for_selector('[data-flash]:has-text("Cafe shifts resumed")', state='attached')
+    assert 'on hold' not in cafe.inner_text()
+    # Today's payday is asked for again.
+    assert page.locator('#put-in li:has-text("Cafe shifts")').count() == 1
+    assert errors == [], errors
+    context.close()
+
+
+def test_pay_kept_out_of_the_budget_on_a_phone(server: tuple[str, Any], browser: Any) -> None:
+    """Pay that all goes to tax or savings, kept out of the budget (D88):
+    ticked in its sheet, marked on its row, left out of Expected to earn and
+    named in its note, on a phone with a clean console."""
+    base, ctx = server
+    with ctx.sessions() as db:
+        alex = create_user(db, ctx.clock, 'alex', 'Alex', is_admin=True)
+        token = auth_service.start_session(
+            db, ctx.settings, ctx.clock, alex, 'test', '127.0.0.1', 'pytest'
+        )
+        db.commit()
+    today = ctx.clock.today()
+    context = browser.new_context(
+        viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True
+    )
+    context.add_cookies([{'name': ctx.settings.session_cookie, 'value': token, 'url': base}])
+    page = context.new_page()
+    errors: list[str] = []
+    page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    fits = 'document.documentElement.scrollWidth <= document.documentElement.clientWidth'
+    shots = os.environ.get('FISCUS_SHOTS')
+
+    page.goto(f'{base}/pay')
+    csrf = next(c['value'] for c in context.cookies() if c['name'] == ctx.settings.csrf_cookie)
+    # Monthly from today: one payday each in this budget month.
+    for name, net in (('Salary', '4000'), ('Tutoring', '1200')):
+        resp = page.request.post(
+            f'{base}/pay/schedules',
+            form={
+                'name': name,
+                'frequency': 'monthly',
+                'anchor_date': today.isoformat(),
+                'net': net,
+            },
+            headers={'X-CSRF-Token': csrf},
+            max_redirects=0,
+        )
+        assert resp.status == 303
+    earn = page.locator('.stat:has-text("Expected to earn") .value')
+    page.goto(f'{base}/budget')
+    assert earn.inner_text() == '$5,200.00'
+
+    page.goto(f'{base}/pay')
+    row = page.locator('li:has-text("Monthly"):has-text("Tutoring")')
+    row.locator('a:has-text("Edit")').click()
+    box = page.locator('#schedule-sheet input[name="out_of_budget"]')
+    box.wait_for(state='visible')
+    assert not box.is_checked()
+    box.check()
+    if shots:
+        page.screenshot(path=f'{shots}/kept-out-form.png')
+    page.click('#schedule-sheet button[type=submit]:has-text("Save")')
+    page.wait_for_selector('[data-flash]:has-text("Pay schedule saved")', state='attached')
+    assert 'not in the budget' in row.inner_text()
+    assert (
+        'not in the budget'
+        not in page.locator('li:has-text("Monthly"):has-text("Salary")').inner_text()
+    )
+    assert page.evaluate(fits)
+
+    page.goto(f'{base}/budget')
+    assert earn.inner_text() == '$4,000.00'
+    page.tap('button[popovertarget="help-earn"]')
+    note = page.locator('#help-earn')
+    note.wait_for(state='visible')
+    assert 'Left out, as it all goes to tax or savings: Tutoring.' in note.inner_text()
+    assert page.evaluate(fits)
+    if shots:
+        page.wait_for_timeout(300)  # once it has faded in
+        page.screenshot(path=f'{shots}/kept-out-budget.png')
+    assert errors == [], errors
+    context.close()
+
+
 def test_bas_payment_on_a_phone(server: tuple[str, Any], browser: Any) -> None:
     """A BAS payment (D75) put in on the Tax page out of the tax goal, on a
     phone, with nothing scrolling sideways and a clean console."""
@@ -1215,7 +1375,7 @@ def test_long_lists_search_on_a_phone(server: tuple[str, Any], browser: Any) -> 
 
 def test_confirming_before_passkeys_change(server: tuple[str, Any], browser: Any) -> None:
     """A session that has not proved a passkey lately confirms with one before
-    it adds or revokes one (D88), through the browser's WebAuthn."""
+    it adds or revokes one (D90), through the browser's WebAuthn."""
     base, ctx = server
     with ctx.sessions() as db:
         link = auth_service.ensure_bootstrap(db, ctx.settings, ctx.clock)

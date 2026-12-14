@@ -79,7 +79,9 @@ foot of each day. Import bills from CSV or JSON.
 **💵 Pay and payslips.** Pay schedules and payslips, typed in or read from PDFs
 (up to 40 at once), each matched to its payday. Irregular pay from your own
 business expects a typical month; pay that changes with the seasons can
-expect the same month last year.
+expect the same month last year. Pause pay for a holiday or while a job is
+on hold, and nothing is expected until it starts again. Pay that all goes to
+tax or savings can be kept out of what the budget expects you to earn.
 
 **📈 Forecast.** Every account, day by day, up to 24 months ahead, with its
 trend and what is free to spend. Try what-ifs (a pay rise, a new bill, a rate

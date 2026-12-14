@@ -1,7 +1,7 @@
 /*
  * Passkey ceremonies: sign in (usernameless, username-first and autofill),
  * first registration from a setup link, adding another passkey, and
- * confirming it is the person before passkeys change (D88).
+ * confirming it is the person before passkeys change (D90).
  *
  * Every navigator.credentials call starts from a click, which iOS requires
  * inside an installed web app.
@@ -146,7 +146,7 @@
     window.location.href = done.redirect || '/';
   }
 
-  // Proving a passkey this session has, before one is added or revoked (D88).
+  // Proving a passkey this session has, before one is added or revoked (D90).
   async function confirmIt(root) {
     const start = await post(root.getAttribute('data-start'), {});
     const cred = await navigator.credentials.get({ publicKey: requestOptions(start.options) });
@@ -220,7 +220,7 @@
         } catch (err) {
           if (err.confirm) {
             // The ten minutes ran out with the page open: load it again,
-            // which asks to confirm (D88).
+            // which asks to confirm (D90).
             window.location.hash = 'passkeys';
             window.location.reload();
             return;

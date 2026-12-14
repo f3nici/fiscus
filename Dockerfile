@@ -5,13 +5,14 @@
 # tested. Runs as an unprivileged user; /data is the only writable place.
 # The base image is pinned by digest; Dependabot proposes each new one.
 
-FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 AS build
+FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS build
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_NO_CACHE_DIR=1
 COPY requirements.lock /tmp/requirements.lock
 RUN python -m venv /venv \
-    && /venv/bin/pip install --require-hashes --no-deps -r /tmp/requirements.lock
+    && /venv/bin/pip install --require-hashes --no-deps -r /tmp/requirements.lock \
+    && /venv/bin/pip uninstall --yes pip
 
-FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 ARG BUILD_HASH=local
 ENV PATH=/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -20,7 +21,9 @@ ENV PATH=/venv/bin:$PATH \
     FISCUS_DATA_DIR=/data \
     FISCUS_TAX_DIR=/app/config/tax \
     FISCUS_BUILD_HASH=$BUILD_HASH
-RUN groupadd --system --gid 10001 fiscus \
+# Nothing installs at run time, so pip goes: one less thing to patch.
+RUN python -m pip uninstall --yes pip \
+    && groupadd --system --gid 10001 fiscus \
     && useradd --system --uid 10001 --gid fiscus --home-dir /app --shell /usr/sbin/nologin fiscus \
     && mkdir -p /data \
     && chown fiscus:fiscus /data

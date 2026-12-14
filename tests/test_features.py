@@ -1593,7 +1593,7 @@ def test_tax_page_estimates_and_set_aside(env: Env) -> None:
     assert 'Tax 2026-27' in page and 'Estimate' in page and 'not tax advice' not in page
     assert 'Income (gross)' in page and 'Sole trader' not in page and 'Business' not in page
     # Taxable 20,000 for the year: (20,000 - 18,200) x 15 % = 270, all of it
-    # offset by the low income tax offset (D87), no Medicare: 4,000 withheld
+    # offset by the low income tax offset (D89), no Medicare: 4,000 withheld
     # is all refunded.
     assert 'Low income tax offset</span><span class="num">-$270.00' in page
     assert 'Estimated refund' in page and '$4,000.00' in page

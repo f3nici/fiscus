@@ -300,7 +300,7 @@ def test_add_second_passkey_rename_and_revoke(env: Env, authenticator: SoftAuthe
 
 def test_changing_passkeys_asks_for_one_first(env: Env, authenticator: SoftAuthenticator) -> None:
     """A device left signed in is not enough to add or revoke a passkey: after
-    ten minutes the session confirms with one it has first (D88)."""
+    ten minutes the session confirms with one it has first (D90)."""
     client = bootstrap_admin(env, authenticator)
     laptop = SoftAuthenticator(authenticator.origin)
     start = client.post('/settings/passkeys/options').json()

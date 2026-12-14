@@ -26,7 +26,7 @@
   and refuses to run with foreign keys on, which would cascade the rebuild's
   drop into every owned table.
 - **Last passkey**: cannot be revoked.
-- **Changing passkeys** asks for one first (D88): adding or revoking one
+- **Changing passkeys** asks for one first (D90): adding or revoking one
   needs the session to have proved a passkey in the last ten minutes, at
   sign-in or with Confirm it is you in Settings, so a device left signed in
   is not enough to add a passkey of someone else's.
@@ -80,9 +80,13 @@
   an import from before D37 and never finished is deleted by housekeeping.
 - XLSX files are size-checked before unzipping and parsed through defusedxml
   (no entity expansion); only cached cell values are read, nothing is executed.
-- Payslip PDFs are size-checked (10 MB, 100 pages), parsed off the event loop
-  and read in memory; the file is never kept. Nothing in a PDF is executed;
+- Payslip PDFs are size-checked (10 MB, 100 pages) and read in memory in a
+  child process (`services/pdf_reader.py`) capped at 1 GB of memory and 30
+  CPU seconds a PDF, so one that inflates to gigabytes fails to read and the
+  app carries on; the file is never kept. Nothing in a PDF is executed;
   encrypted ones are refused.
+- A damaged import (a CSV field past the csv module's limit, JSON nested too
+  deeply, a bad cell in an XLSX) is refused with a message, not a crash.
 - The service worker never stores data responses; offline shows a static
   screen.
 - ntfy: off by default; public servers (ntfy.sh) and private LAN addresses

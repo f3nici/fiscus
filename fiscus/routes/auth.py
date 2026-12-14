@@ -122,6 +122,6 @@ def logout(request: Request, db: Session = DB) -> Response:
 async def _json(request: Request) -> dict[str, Any]:
     try:
         body = await request.json()
-    except ValueError:
+    except (ValueError, RecursionError):
         return {}
     return body if isinstance(body, dict) else {}

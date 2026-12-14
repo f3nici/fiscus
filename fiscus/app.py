@@ -21,7 +21,7 @@ from fiscus.db import make_engine, make_sessionmaker, run_migrations
 from fiscus.domain.tax import CONFIG_DIR
 from fiscus.security.ratelimit import RateLimiter
 from fiscus.services import auth as auth_service
-from fiscus.services import versioning
+from fiscus.services import pdf_reader, versioning
 from fiscus.web import (
     AppContext,
     LimitBody,
@@ -125,6 +125,7 @@ def create_app(
                 with contextlib.suppress(asyncio.CancelledError):
                     await task
             engine.dispose()
+            pdf_reader.shutdown()
 
     app = FastAPI(
         title='Fiscus',

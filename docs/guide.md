@@ -12,6 +12,8 @@ the short version.
 - [Importing bills from a file](#importing-bills-from-a-file)
 - [Irregular pay](#irregular-pay)
 - [Pay that changes with the time of year](#pay-that-changes-with-the-time-of-year)
+- [Pausing pay](#pausing-pay)
+- [Pay you do not spend](#pay-you-do-not-spend)
 - [Home loan repayments](#home-loan-repayments)
 - [Tax paid with your BAS](#tax-paid-with-your-bas)
 - [Reminders with ntfy](#reminders-with-ntfy)
@@ -367,6 +369,46 @@ and a busy December as one too.
 
 The Pay page shows what the next payday expects (for irregular pay, this
 month) and says when it is last year's.
+
+## Pausing pay
+
+When pay stops for a while, on holiday or with a job on hold, press **Pause**
+beside it on the Pay page. Choose the first day with no pay and, if you know
+it, the last; leave **Until** blank while the job is on hold.
+
+- Paydays in the pause expect nothing: the budget, the forecast, the calendar
+  and the tax estimate leave them out, and no payslip is asked for or reminded
+  about. A payday that already has a payslip still counts.
+- Irregular pay expects nothing on those days. A budget month paused in part
+  expects that much less of a typical month.
+- A paused payday is not counted in an average, so pay that varies expects
+  what it did before the holiday once it is over, and the same month next
+  year is not dragged down by it.
+- If you are paid a week behind, start the pause a week later: the first
+  payday of a holiday still pays for the week before it.
+
+The row shows the pause under way, or the next one, and its note opens the
+pause sheet, where each pause can be changed or removed and another added.
+While one is under way the row has **Resume**: pay is expected again from
+today, and the days before stay paused. A pause cannot share a day with
+another of the same pay.
+
+## Pay you do not spend
+
+Some pay never reaches the spending account: a job whose pay all goes to the
+tax money or into savings. Edit its pay schedule on the Pay page and tick
+**Leave out of expected to earn**.
+
+- The budget's Expected to earn, and Unbudgeted with it, leave it out, so
+  the budget does not count it as money to spend. Its note behind the
+  question mark names the pay left out.
+- The budget's history leaves its payslips out of In.
+- Everything else still counts it: the forecast puts it in the account it is
+  paid into, the calendar shows its paydays, the tax estimate counts it as
+  income, and its payslips are still asked for.
+
+Its row on the Pay page says **not in the budget**. Untick the box to count
+it again.
 
 ## Home loan repayments
 

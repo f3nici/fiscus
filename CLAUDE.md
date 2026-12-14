@@ -7,7 +7,7 @@ installable as a PWA on phones. No external calls, no telemetry, no CDN.
 **Status: v1 complete.** Passkeys (user verification required, D60), the
 bootstrap link and CLI recovery links, other sessions ended by revoking a
 passkey or using a recovery link (D56), passkeys added or revoked only after
-proving one in the last ten minutes (D88);
+proving one in the last ten minutes (D90);
 one person, with no users page, nothing shared and no password (D52);
 accounts with balances typed in and kept by day (D39), moved by bills and
 loan repayments marked paid, payslips, spending taken off the budget and
@@ -17,7 +17,8 @@ filed under a category, one that varies expecting the average of its last
 three paid (D66); pay schedules and payslips (listed ten a page), pay
 from a business of one's own as irregular pay expecting a typical month
 (D74), either it or pay that varies expecting the same month last year if
-chosen (D77); the
+chosen (D77), any of it paused for a holiday or while a job is on hold
+(D87) or kept out of the budget when it all goes to tax or savings (D88); the
 calendar (the month by default, D54); home loan and offset (one loan opens
 straight into it; weekly repayments over a year of 365.25 days, as ANZ
 works them, from the first repayment the bank set, D70, D71; each marked
@@ -29,7 +30,7 @@ bills plus an estimate on top, D64; a line's entries in its Edit panel,
 moved or changed there, D72; day-to-day spending against last month to the
 same day, D80; twelve budget months side by side with each line's pace, D81);
 bill import; bills' yearly total (D82); the tax estimate, each job taxed on its own figures (D38)
-and the low income tax offset in (D87),
+and the low income tax offset in (D89),
 less tax paid with a BAS, counted in its quarter's year (D75); the
 dashboard; every amount hidden on a device at a tap (D80); ntfy reminders through ntfy.sh or a server of the person's own
 (D53), payslips to put in among them; backups, downloaded from Settings;
@@ -104,7 +105,7 @@ doc 10 wins.
   actions. No page shows it since D52.
 - **Passkeys refuse to run unless the origin is HTTPS** (localhost excepted).
   `Settings.passkeys_allowed` decides; the routes answer 503 otherwise.
-- **Adding or revoking a passkey needs a recent passkey** (D88):
+- **Adding or revoking a passkey needs a recent passkey** (D90):
   `auth.confirmed`, set at sign-in or by Confirm it is you in Settings.
 - **A user cannot revoke their last passkey.** There is no password sign-in
   (D52), and `users` has no password columns since migration 0026.

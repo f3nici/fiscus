@@ -160,14 +160,14 @@ class TaxEstimate:
     medicare_cents: int
     total_cents: int
     # The low income tax offset taken off the income tax, never more than it
-    # (D87).
+    # (D89).
     offset_cents: int = 0
 
 
 def estimate(year: TaxYear, taxable_cents: int) -> TaxEstimate:
     """Income tax less the low income tax offset, plus Medicare. Worked on a
     whole year's income (the year projected to 30 June, D38), so the offset
-    is the one the year gets (D87). It comes off income tax only: it cannot
+    is the one the year gets (D89). It comes off income tax only: it cannot
     make it negative or touch the levy."""
     it = income_tax(year, taxable_cents)
     off = min(it, lito(year, taxable_cents))

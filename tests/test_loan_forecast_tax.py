@@ -608,7 +608,7 @@ def test_income_tax_2026_27(fy: tax.TaxYear, income: int, expected: int) -> None
 
 
 def test_the_low_income_tax_offset_comes_off_income_tax_only(fy: tax.TaxYear) -> None:
-    # 40,000: 3,270 income tax less 575 offset, plus 800 Medicare (D87).
+    # 40,000: 3,270 income tax less 575 offset, plus 800 Medicare (D89).
     est = tax.estimate(fy, 40_000_00)
     assert (est.income_tax_cents, est.offset_cents, est.medicare_cents) == (
         3_270_00,

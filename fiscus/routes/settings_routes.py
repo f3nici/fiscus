@@ -126,7 +126,7 @@ def settings_page(
 
 
 def _confirmed(request: Request) -> bool:
-    """Whether this session proved a passkey lately (D88)."""
+    """Whether this session proved a passkey lately (D90)."""
     here = getattr(request.state, 'auth_session', None)
     return svc.confirmed(here, utcnow_naive(ctx(request).clock))
 
@@ -139,7 +139,7 @@ async def confirm_options(
     request: Request, user: User = Depends(current_user), db: Session = DB
 ) -> Response:
     """Ask for one of this person's passkeys before one is added or revoked:
-    a signed-in phone picked up by someone else should not be enough (D88)."""
+    a signed-in phone picked up by someone else should not be enough (D90)."""
     limit(request, 'login_ip', client_ip(request))
     c = ctx(request)
     return JSONResponse(svc.authentication_options(db, c.settings, c.clock, user.username))
