@@ -411,6 +411,13 @@ def test_passkey_signup_browse_and_offline(server: tuple[str, Any], browser: Any
         }""")
         assert not wide, (path, wide)
 
+    # The budget's months ahead (D91): this month and three more, each opening
+    # its budget month, where the estimate stands in for Free in accounts now.
+    page.goto(f'{base}/budget')
+    assert page.locator('#ahead tbody tr').count() == 4
+    page.click('#ahead tbody tr:nth-child(2) a')
+    page.wait_for_selector('.stat:has-text("Free at month end") .pill-estimate')
+
     # Narrow screen: the calendar opens on the month, as it does on a wide one.
     page.goto(f'{base}/calendar')
     page.wait_for_selector('#cal[data-view="month"]')

@@ -17,6 +17,7 @@ from fiscus.domain.forecast import (
     ForecastInput,
     ScenarioError,
     apply_scenario,
+    months_ahead,
     run,
     still_to_spend,
     trend,
@@ -345,6 +346,39 @@ def test_still_to_spend_follows_the_forecast_through_budget_months() -> None:
     # Rego's bill takes more than it holds: it has nothing left, not less.
     assert day[date(2026, 11, 20)] == 400_00 - 200_00 - 40_00 + 100_00
     assert len(r) == 61
+
+
+def test_months_ahead_free_at_each_end_and_the_lowest_day() -> None:
+    # Budget months from the 15th; today is 10 October, inside 15 Sep to 14 Oct.
+    today = date(2026, 10, 10)
+    dates = [today + timedelta(days=i) for i in range(70)]
+    # Free steps down when a budget month starts and up when pay comes in.
+    free = [1_000_00 - (2_000_00 if d.day >= 15 or d.month == 12 else 0) for d in dates]
+    # Rent leaves on each budget month's first day, pay arrives on the 1st.
+    cash = []
+    held = 3_000_00
+    for d in dates:
+        if d.day == 15:
+            held -= 2_500_00
+        if d.day == 1:
+            held += 1_800_00
+        cash.append(held)
+    rows = months_ahead(dates, free, cash, 15)
+    # 10 to 14 Oct, 15 Oct to 14 Nov, 15 Nov to 14 Dec; the last is cut short.
+    assert [(m.start, m.end) for m in rows] == [
+        (date(2026, 9, 15), date(2026, 10, 14)),
+        (date(2026, 10, 15), date(2026, 11, 14)),
+        (date(2026, 11, 15), date(2026, 12, 14)),
+    ]
+    assert rows[0].low_cents == 3_000_00 and rows[0].low_day == today
+    assert not rows[0].short
+    # Rent on the 15th before pay on 1 November: short from the first day.
+    assert rows[1].low_cents == 500_00 and rows[1].low_day == date(2026, 10, 15)
+    assert rows[2].low_cents == -200_00 and rows[2].low_day == date(2026, 11, 15)
+    assert rows[2].short
+    assert rows[1].free_end_cents == 1_000_00
+    assert rows[2].free_end_cents == -1_000_00
+    assert months_ahead([], [], [], 1) == []
 
 
 def test_fractional_daily_spending_carries() -> None:

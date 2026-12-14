@@ -21,9 +21,11 @@ from fiscus.domain.forecast import (
     ForecastInput,
     ForecastResult,
     IrregularSpread,
+    MonthAhead,
     apply_scenario,
     run,
 )
+from fiscus.domain.forecast import months_ahead as _months_ahead
 from fiscus.domain.forecast import still_to_spend as _still_to_spend
 from fiscus.domain.loan import offset_of, repayments
 from fiscus.models import (
@@ -326,6 +328,7 @@ class Free:
     days: list[int]
     goals_held: int
     to_spend: int  # today's, the budget page's Still to spend
+    cash: list[int]  # the accounts it counts less what buckets keep aside
 
 
 def free_to_spend(
@@ -345,11 +348,26 @@ def free_to_spend(
     counted = [a.id for a in accts if a.id in base.accounts]
     held = goals.held_outside(db, user, accts)
     to_spend = still_to_spend(db, user, today, len(base.dates) - 1)
-    days = [
-        sum(base.accounts[a][i] for a in counted) - held - to_spend[i]
-        for i in range(len(base.dates))
-    ]
-    return Free(days, held, to_spend[0])
+    cash = [sum(base.accounts[a][i] for a in counted) - held for i in range(len(base.dates))]
+    days = [c - t for c, t in zip(cash, to_spend, strict=True)]
+    return Free(days, held, to_spend[0], cash)
+
+
+def months_ahead(
+    db: Session, clock: Clock, user: User, through: date, accounts: list[Account] | None = None
+) -> list[MonthAhead]:
+    """Budget months from the one under way to the one holding `through`, as
+    the forecast sees them (D91), from a run just long enough to reach its
+    end. Months past 24 are left out, as the forecast stops there."""
+    today = clock.today()
+    last = budgeting.period(db, user, max(today, through))[1]
+    months = 1
+    while months < 24 and recurrence.add_months(today, months) < last:
+        months += 1
+    result = base(db, clock, user, months)
+    free = free_to_spend(db, user, today, result, accounts)
+    found = _months_ahead(result.dates, free.days, free.cash, budgeting.start_day(db, user))
+    return [m for m in found if m.start <= last]
 
 
 # The chart's own lines a person can turn off or on in its legend; each

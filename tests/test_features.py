@@ -747,7 +747,7 @@ def test_home_loan_repayments_stay_in_the_budget(env: Env) -> None:
     a.post('/budget', data={'new_category': 'Mortgage repayment', 'amount': '3600'})
     page = a.get('/budget?month=2026-10').text
     # First in the table, ahead of every other line, with no way to remove it.
-    body = page[page.index('<tbody>') :]
+    body = page[page.index('<tbody>', page.index('id="lines"')) :]
     assert body.index('Mortgage repayments') < body.index('Groceries')
     assert '0 of 1 repayment made' in page
     assert 'Always in the budget while you have the loan' in page
@@ -2010,3 +2010,61 @@ def test_a_bill_due_more_than_a_year_out_shows_its_date(env: Env) -> None:
     a = env.login(env.user('alex'))
     create_bill(a, name='Passport', amount='398', frequency='yearly', next_due='2028-03-01')
     assert '1 Mar 2028' in a.get('/bills').text
+
+
+def test_months_ahead_on_the_budget(env: Env) -> None:
+    """Each budget month ahead says what is free at its end and how low the
+    accounts go in it (D91): pay that arrives after a bill shows as short."""
+    alex = env.user('alex')
+    a = env.login(alex)
+    acct = make_account(a, opening='1000')
+    # Paid from 16 October, after the rent on the 5th.
+    a.post(
+        '/pay/schedules',
+        data={
+            'name': 'Acme wages',
+            'frequency': 'fortnightly',
+            'anchor_date': '2026-10-16',
+            'net': '2500',
+            'gross': '3400',
+            'tax_withheld': '750',
+            'account_id': str(acct),
+        },
+    )
+    create_bill(a, name='Rent', amount='2200', next_due='2026-10-05', account_id=str(acct))
+    groceries = _groceries(env, alex)
+    a.post('/budget', data={'category_id': str(groceries), 'amount': '600'})
+    with env.db() as db:
+        u = db.get(User, alex.id)
+        assert u is not None
+        ahead = forecasting.months_ahead(db, env.clock, u, date(2027, 1, 1))
+    assert [m.start for m in ahead] == [date(2026, m, 1) for m in (10, 11, 12)] + [date(2027, 1, 1)]
+    october, november = ahead[0], ahead[1]
+    # The rent leaves on the 5th and groceries every day, until the first pay
+    # on the 16th.
+    assert october.short and october.low_day == date(2026, 10, 15)
+    assert not november.short
+    # Free at the end is the forecast's Free to spend on the month's last day.
+    free = dict(
+        zip(*(chart_data(a.get('/forecast').text)[k] for k in ('dates', 'free')), strict=True)
+    )
+    assert november.free_end_cents == free['2026-11-30']
+    assert october.free_end_cents == free['2026-10-31']
+
+    page = a.get('/budget').text
+    table = page[page.index('id="ahead"') :]
+    assert 'Rest of this month' in table
+    assert 'href="/budget?month=2026-11">1 Nov to 30 Nov 2026</a>' in table
+    assert 'href="/budget?month=2027-01">' in table
+    assert (
+        '<td class="num neg" data-label="Lowest point">'
+        f'<span class="num">{fmt(october.low_cents)}</span> on 15 Oct</td>' in table
+    )
+    # A month to come leads with the estimate where Free in accounts now was.
+    nov = a.get('/budget?month=2026-11').text
+    assert 'id="ahead"' not in nov and 'Free in accounts now</div>' not in nov
+    assert 'Free at month end' in nov and fmt(november.free_end_cents) in nov
+    assert f'Lowest {fmt(november.low_cents)} on {november.low_day.day} Nov' in nov
+    # A month gone by has no forecast, and nor does one past 24 months.
+    assert 'Shown for the current budget month' in a.get('/budget?month=2026-09').text
+    assert 'Past how far the forecast reaches' in a.get('/budget?month=2029-01').text

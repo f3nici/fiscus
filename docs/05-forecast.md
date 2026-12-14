@@ -97,7 +97,17 @@ Still to spend; later days spend each line as the forecast does (its share
 beyond its bills each day, its bills on their dates, loan repayments on
 theirs, one fallen due and not marked paid tomorrow), and a new budget month gives each line its budget again, on top of
 what a saved-up line holds. Free to spend and a scenario compared each get their
-own trend (D48). A line turned off or on in the chart's legend is kept for
+own trend (D48).
+
+Months ahead (D91, `domain/forecast.months_ahead`) reads the same run by
+budget month: Free to spend on each month's last day, and the lowest the
+accounts the budget counts go in it, less what buckets keep aside, with the
+first day they are that low. Free to spend itself is lowest as a month starts,
+with its whole budget still to come, so it says nothing about money running
+short; the accounts do, as pay lands on its paydays and bills on their due
+dates. A month the run stops inside is left out. The budget shows the month
+under way and the next three, from a run just long enough
+(`forecasting.months_ahead`), and a month to come on its own. A line turned off or on in the chart's legend is kept for
 the person (`user_settings.chart_lines`, D50); the rest show as drawn.
 
 ## Scenarios

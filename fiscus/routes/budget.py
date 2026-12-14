@@ -12,11 +12,12 @@ from sqlalchemy.orm import Session
 from fiscus.clock import utcnow_naive
 from fiscus.domain import recurrence
 from fiscus.domain.budget_import import MORTGAGE
+from fiscus.domain.forecast import MonthAhead
 from fiscus.domain.uploads import MAX_BYTES, ImportError_
 from fiscus.forms import FormError, iso_date, money, req_date, text
 from fiscus.models import Account, Budget, BudgetGroup, BudgetSpend, Category, Loan, User
 from fiscus.money import fmt
-from fiscus.services import budget_groups, budgeting, goals, history, ledger, loans
+from fiscus.services import budget_groups, budgeting, forecasting, goals, history, ledger, loans
 from fiscus.services import budget_import as importer
 from fiscus.services.access import get_owned, maybe_owned, owned
 from fiscus.services.users import settings_for
@@ -55,6 +56,13 @@ def budget_page(
         loan_cents=sum(x.budget_cents for x in loan_lines),
         loan_paid_cents=sum(x.paid_cents for x in loan_lines),
     )
+    # The months ahead as the forecast sees them (D91): this one and the next
+    # three beside the month under way, the month shown when it is to come.
+    ahead: list[MonthAhead] = []
+    if accts and end >= today:
+        through = recurrence.add_months(start, 3) if start <= today else start
+        ahead = forecasting.months_ahead(db, c.clock, user, through, accts)
+    this_ahead = next((m for m in ahead if m.start == start), None)
     cats = ledger.categories(db, user)
     # A line's entries this month sit in its Edit panel, to put a mistake right.
     spends: dict[int, list[BudgetSpend]] = {}
@@ -93,6 +101,9 @@ def budget_page(
             'spent_from': budgeting.spent_from(db, user, start, end),
             'put_aside': goals.put_aside_spends(db, user),
             'spendable': spendable,
+            'ahead': ahead if start <= today else [],
+            'this_ahead': this_ahead,
+            'to_come': start > today,
             'has_accounts': bool(accts),
             'unbudgeted': [cat for cat in cats if cat.id not in budgeted and not cat.is_transfer],
             'cycles': budgeting.CYCLES,
