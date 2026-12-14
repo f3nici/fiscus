@@ -57,7 +57,7 @@ def main(argv: list[str] | None = None) -> int:
             if answer.strip() != 'restore':
                 print('Cancelled.')
                 return 1
-        live = backup.restore(settings, args.file)
+        live = backup.restore(settings, clock, args.file)
         run_migrations(settings.database_url)
         print(f'Restored {args.file} to {live}.')
         print(f'The previous database was kept in {settings.backup_dir}.')

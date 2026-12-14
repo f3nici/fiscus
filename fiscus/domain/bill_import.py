@@ -141,6 +141,8 @@ def parse_json(data: bytes) -> ParsedBills:
         doc = json.loads(decode(data))
     except (json.JSONDecodeError, ImportError_) as exc:
         raise ImportError_(f'That is not valid JSON: {exc}') from exc
+    except RecursionError as exc:
+        raise ImportError_('That is not valid JSON: it is nested too deeply') from exc
     # "items" is what the housing export used; old files still import.
     rows = (doc.get('bills') or doc.get('items')) if isinstance(doc, dict) else doc
     if not isinstance(rows, list):

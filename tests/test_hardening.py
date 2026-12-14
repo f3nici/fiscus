@@ -2,21 +2,27 @@
 
 from __future__ import annotations
 
+import io
 import socket
+import zipfile
+import zlib
 from typing import Any
 
 import httpx
 import pytest
+from openpyxl import Workbook
 from sqlalchemy import select
 
+from fiscus.domain import bill_import
 from fiscus.domain.uploads import MAX_BYTES, ImportError_, decode
 from fiscus.forms import FormError, int_or, percent, rate
 from fiscus.models import Goal, Loan, UserSettings
 from fiscus.money import MoneyError, parse_cents
-from fiscus.services import ntfy
+from fiscus.services import budget_import, ntfy, pdf_reader
 from fiscus.web import local_path
 from tests.conftest import ORIGIN, CsrfClient, Env
 from tests.test_bills import count, create_bill, make_account
+from tests.test_payslip_pdf import payslip_pdf
 
 
 def test_money_refuses_exponents() -> None:
@@ -322,3 +328,96 @@ def test_a_loan_repayment_cannot_be_negative(env: Env) -> None:
     with env.db() as db:
         loan = db.execute(select(Loan)).scalar_one()
         assert loan.repayment_override_cents is None
+
+
+def test_damaged_import_files_are_refused_not_crashed() -> None:
+    # A quote never closed in a big file: one field past the csv module's limit.
+    unclosed = b'name,amount,frequency\n"' + b'x' * 200_000 + b'",5,weekly\n'
+    with pytest.raises(ImportError_, match='could not be read as CSV'):
+        bill_import.parse_csv(unclosed)
+    with pytest.raises(ImportError_, match='could not be read as CSV'):
+        budget_import.read_sheets(unclosed, 'x.csv')
+    with pytest.raises(ImportError_, match='nested too deeply'):
+        bill_import.parse_json(b'[' * 200_000)
+
+
+def test_a_bad_cell_in_a_spreadsheet_is_refused_not_crashed() -> None:
+    wb = Workbook()
+    wb.active.append(['Line', 'Amount'])
+    wb.active.append(['Rent', 1])
+    buf = io.BytesIO()
+    wb.save(buf)
+    # openpyxl reads a sheet's cells only as it walks them: a number that is
+    # not one fails there, after the workbook opened.
+    src = zipfile.ZipFile(io.BytesIO(buf.getvalue()))
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, 'w') as dst:
+        for info in src.infolist():
+            data = src.read(info)
+            if info.filename == 'xl/worksheets/sheet1.xml':
+                data = data.replace(b'<v>1</v>', b'<v>abc</v>')
+            dst.writestr(info, data)
+    with pytest.raises(ImportError_, match='could not be read'):
+        budget_import.read_sheets(out.getvalue(), 'x.xlsx')
+
+
+@pytest.mark.parametrize('text', ['(-5)', '-5-', '+-5', '--5', '++5', '(5)-'])
+def test_money_takes_one_sign(text: str) -> None:
+    with pytest.raises(MoneyError):
+        parse_cents(text, allow_negative=False)
+    assert parse_cents('(5)') == parse_cents('5-') == parse_cents('-5') == -500
+    assert parse_cents('+5') == 500
+
+
+def test_money_checks_whole_numbers_too() -> None:
+    assert parse_cents(5) == 500
+    with pytest.raises(MoneyError, match='negative'):
+        parse_cents(-5, allow_negative=False)
+    with pytest.raises(MoneyError, match='too large'):
+        parse_cents(10**15)
+
+
+def _pdf_with_content(content: bytes) -> bytes:
+    """A one-page PDF whose page content is one Flate stream."""
+    objs = [
+        b'<< /Type /Catalog /Pages 2 0 R >>',
+        b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R >>',
+        b'<< /Length %d /Filter /FlateDecode >>\nstream\n' % len(content)
+        + content
+        + b'\nendstream',
+    ]
+    out = b'%PDF-1.4\n'
+    offsets = []
+    for i, obj in enumerate(objs):
+        offsets.append(len(out))
+        out += b'%d 0 obj\n' % (i + 1) + obj + b'\nendobj\n'
+    xref = len(out)
+    out += b'xref\n0 %d\n0000000000 65535 f \n' % (len(objs) + 1)
+    out += b''.join(b'%010d 00000 n \n' % o for o in offsets)
+    out += b'trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF' % (len(objs) + 1, xref)
+    return out
+
+
+def test_a_pdf_that_inflates_to_gigabytes_fails_in_its_own_process(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # 1.5 GB of spaces squeezes to about 1.5 MB. pdfminer would inflate all of
+    # it in the app's process; read in a child with a ceiling, it fails there.
+    squeeze = zlib.compressobj(9)
+    chunk = b' ' * 2**24
+    bomb = b''.join(squeeze.compress(chunk) for _ in range(96)) + squeeze.flush()
+    monkeypatch.setattr(pdf_reader, 'MAX_MEMORY', 512 * 2**20)
+    pdf_reader.shutdown()
+    try:
+        with pytest.raises(ImportError_, match='too large or complex'):
+            pdf_reader.read(_pdf_with_content(bomb))
+        # The worker comes back for the next one.
+        assert pdf_reader.read(payslip_pdf()).net_cents == 61885
+    finally:
+        pdf_reader.shutdown()
+    client = env.login(env.user('alex'))
+    resp = client.post(
+        '/payslips/read', files={'file': ('slip.pdf', payslip_pdf(), 'application/pdf')}
+    )
+    assert resp.status_code == 200 and 'value="618.85"' in resp.text

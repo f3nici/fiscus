@@ -47,7 +47,7 @@ from fiscus.forms import (
 )
 from fiscus.models import PAY_FREQUENCIES, Account, PayPause, PaySchedule, Payslip, User
 from fiscus.money import fmt, fmt_plain
-from fiscus.services import ledger, pay
+from fiscus.services import ledger, pay, pdf_reader
 from fiscus.services.access import get_owned, maybe_owned, owned
 from fiscus.web import DB, ctx, current_user, redirect, render
 
@@ -738,7 +738,7 @@ async def _read_files(files: list[UploadFile]) -> list[tuple[str, payslip_pdf.Re
             out.append((name, 'That file is larger than 10 MB'))
             continue
         try:
-            out.append((name, await run_in_threadpool(payslip_pdf.read, data)))
+            out.append((name, await run_in_threadpool(pdf_reader.read, data)))
         except ImportError_ as exc:
             out.append((name, str(exc)))
     return out

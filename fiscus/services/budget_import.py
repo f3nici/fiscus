@@ -53,6 +53,8 @@ def _read_xlsx(data: bytes) -> list[Sheet]:
         raise ImportError_('That spreadsheet could not be opened') from exc
     sheets = []
     try:
+        # Read-only workbooks parse each sheet as it is walked, so a bad cell
+        # fails here, not in load_workbook.
         for ws in wb.worksheets:
             rows: list[list[Any]] = []
             for i, row in enumerate(ws.iter_rows(values_only=True)):
@@ -60,6 +62,8 @@ def _read_xlsx(data: bytes) -> list[Sheet]:
                     break
                 rows.append(list(row[:MAX_COLS]))
             sheets.append(Sheet(ws.title, rows))
+    except Exception as exc:
+        raise ImportError_('That spreadsheet could not be read') from exc
     finally:
         wb.close()
     return sheets

@@ -15,6 +15,7 @@ from typing import Any
 from fiscus.domain.uploads import ImportError_
 
 MAX_PAGES = 100
+TOO_BIG = 'That PDF is too large or complex to read. Download it from payroll again.'
 
 
 @dataclass(frozen=True)
@@ -80,6 +81,8 @@ def extract_chars(data: bytes, max_pages: int = MAX_PAGES) -> list[list[Char]]:
         ) from exc
     except ImportError_:
         raise
+    except MemoryError as exc:  # past the reader's ceiling (services/pdf_reader.py)
+        raise ImportError_(TOO_BIG) from exc
     except Exception as exc:  # pdfminer raises many types for a damaged file
         raise ImportError_('That PDF could not be read') from exc
     return pages

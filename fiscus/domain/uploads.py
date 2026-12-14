@@ -36,7 +36,11 @@ def read_rows(text: str) -> list[list[str]]:
         dialect: Any = csv.Sniffer().sniff(sample, delimiters=',;\t')
     except csv.Error:
         dialect = csv.excel
-    rows = [r for r in csv.reader(io.StringIO(text), dialect) if any(c.strip() for c in r)]
+    try:
+        rows = [r for r in csv.reader(io.StringIO(text), dialect) if any(c.strip() for c in r)]
+    except csv.Error as exc:
+        # A field over the csv module's limit, usually a quote never closed.
+        raise ImportError_('That file could not be read as CSV') from exc
     if len(rows) > MAX_ROWS:
         raise ImportError_(f'That file has more than {MAX_ROWS:,} rows')
     return rows

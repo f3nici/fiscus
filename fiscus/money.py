@@ -14,20 +14,24 @@ def parse_cents(text: str | int | Decimal | None, *, allow_negative: bool = True
     if text is None:
         raise MoneyError('An amount is required')
     if isinstance(text, int):
-        return text * 100
-    if isinstance(text, Decimal):
+        value = Decimal(text)
+    elif isinstance(text, Decimal):
         value = text
     else:
         raw = text.strip().replace(',', '').replace('$', '').replace(' ', '')
-        negative = False
+        negative = signed = False
+        # One sign only: "(-5)" or "+-5" would otherwise flip twice, or slip
+        # a negative past allow_negative=False as a positive.
         if raw.startswith('(') and raw.endswith(')'):
-            negative, raw = True, raw[1:-1]
-        if raw.endswith('-'):
-            negative, raw = True, raw[:-1]
-        if raw.startswith('+'):
-            raw = raw[1:]
+            negative, signed, raw = True, True, raw[1:-1]
+        elif raw.endswith('-'):
+            negative, signed, raw = True, True, raw[:-1]
+        elif raw.startswith('+'):
+            signed, raw = True, raw[1:]
         if raw == '':
             raise MoneyError('An amount is required')
+        if (signed and raw[:1] in ('-', '+')) or raw.endswith(('-', '+')):
+            raise MoneyError(f'"{text}" is not an amount')
         if 'e' in raw.lower():
             # Decimal reads "1e3" as 1000; nobody means that in an amount.
             raise MoneyError(f'"{text}" is not an amount')
