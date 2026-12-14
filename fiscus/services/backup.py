@@ -44,8 +44,12 @@ def nightly(settings: Settings, engine: Engine, clock: Clock) -> Path:
     stamp = clock.local_now().strftime('%Y%m%d-%H%M%S')
     dest = settings.backup_dir / f'{PREFIX}{stamp}.db'
     tmp = dest.with_suffix('.partial')
-    _copy(settings, engine, tmp)
-    tmp.replace(dest)
+    try:
+        _copy(settings, engine, tmp)
+        tmp.replace(dest)
+    finally:
+        # A copy that failed part way leaves nothing behind for prune to miss.
+        tmp.unlink(missing_ok=True)
     prune(settings, clock)
     return dest
 
@@ -64,8 +68,9 @@ def prune(settings: Settings, clock: Clock) -> list[str]:
 
 def list_backups(settings: Settings) -> list[BackupFile]:
     files = sorted(settings.backup_dir.glob(f'{PREFIX}*.db'), reverse=True)
+    # In FISCUS_TIMEZONE, as the names are, not the container's UTC.
     return [
-        BackupFile(f.name, f.stat().st_size, datetime.fromtimestamp(f.stat().st_mtime))  # noqa: DTZ006
+        BackupFile(f.name, f.stat().st_size, datetime.fromtimestamp(f.stat().st_mtime, settings.tz))
         for f in files
     ]
 
@@ -78,7 +83,7 @@ def snapshot_to_temp(settings: Settings, engine: Engine, clock: Clock) -> Path:
     return dest
 
 
-def restore(settings: Settings, source: Path) -> Path:
+def restore(settings: Settings, clock: Clock, source: Path) -> Path:
     """Replace the live database with a backup. Run with the app stopped."""
     check = sqlite3.connect(source)
     try:
@@ -92,7 +97,7 @@ def restore(settings: Settings, source: Path) -> Path:
         check.close()
     live = settings.db_path
     if live.exists():
-        stamp = datetime.now().strftime('%Y%m%d-%H%M%S')  # noqa: DTZ005
+        stamp = clock.local_now().strftime('%Y%m%d-%H%M%S')
         keep = settings.backup_dir / f'{PREFIX}pre-restore-{stamp}.db'
         settings.backup_dir.mkdir(parents=True, exist_ok=True)
         src = sqlite3.connect(live)

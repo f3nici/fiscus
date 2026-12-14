@@ -66,9 +66,13 @@
   against it; they are deleted on apply or after a day.
 - XLSX files are size-checked before unzipping and parsed through defusedxml
   (no entity expansion); only cached cell values are read, nothing is executed.
-- Payslip PDFs are size-checked (10 MB, 100 pages), parsed off the event loop
-  and read in memory; the file is never kept. Nothing in a PDF is executed;
+- Payslip PDFs are size-checked (10 MB, 100 pages) and read in memory in a
+  child process (`services/pdf_reader.py`) capped at 1 GB of memory and 30
+  CPU seconds a PDF, so one that inflates to gigabytes fails to read and the
+  app carries on; the file is never kept. Nothing in a PDF is executed;
   encrypted ones are refused.
+- A damaged import (a CSV field past the csv module's limit, JSON nested too
+  deeply, a bad cell in an XLSX) is refused with a message, not a crash.
 - The service worker never stores data responses; offline shows a static
   screen.
 - ntfy: off by default; public servers (ntfy.sh) and private LAN addresses

@@ -353,14 +353,14 @@ def test_restore_round_trip(env: Env, tmp_path: Any) -> None:
     snap = backup.nightly(env.ctx.settings, env.ctx.engine, env.clock)
     env.user('sam')
     env.ctx.engine.dispose()
-    backup.restore(env.ctx.settings, snap)
+    backup.restore(env.ctx.settings, env.clock, snap)
     con = sqlite3.connect(env.ctx.settings.db_path)
     assert [r[0] for r in con.execute('SELECT username FROM users ORDER BY 1')] == ['alex']
     con.close()
     bad = tmp_path / 'bad.db'
     sqlite3.connect(bad).execute('CREATE TABLE x (y)').connection.commit()
     with pytest.raises(RuntimeError):
-        backup.restore(env.ctx.settings, bad)
+        backup.restore(env.ctx.settings, env.clock, bad)
 
 
 # -------------------------------------------------------------------- health

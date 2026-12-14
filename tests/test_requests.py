@@ -210,7 +210,7 @@ def test_reading_payslips_does_not_hold_the_write_lock(
             other.close()
         raise ImportError_('That file is not a payslip')
 
-    monkeypatch.setattr('fiscus.routes.pay.payslip_pdf.read', read)
+    monkeypatch.setattr('fiscus.routes.pay.pdf_reader.read', read)
     resp = a.post('/payslips/read', files={'file': ('a.pdf', b'%PDF-1.4', 'application/pdf')})
     assert resp.status_code == 303
     assert held == [False]

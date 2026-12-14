@@ -4,13 +4,14 @@
 # hashed lockfile, so a build can only ever get the exact packages that were
 # tested. Runs as an unprivileged user; /data is the only writable place.
 
-FROM python:3.12-slim-bookworm AS build
+FROM python:3.12-slim-trixie AS build
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_NO_CACHE_DIR=1
 COPY requirements.lock /tmp/requirements.lock
 RUN python -m venv /venv \
-    && /venv/bin/pip install --require-hashes --no-deps -r /tmp/requirements.lock
+    && /venv/bin/pip install --require-hashes --no-deps -r /tmp/requirements.lock \
+    && /venv/bin/pip uninstall --yes pip
 
-FROM python:3.12-slim-bookworm
+FROM python:3.12-slim-trixie
 ARG BUILD_HASH=local
 ENV PATH=/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -19,7 +20,9 @@ ENV PATH=/venv/bin:$PATH \
     FISCUS_DATA_DIR=/data \
     FISCUS_TAX_DIR=/app/config/tax \
     FISCUS_BUILD_HASH=$BUILD_HASH
-RUN groupadd --system --gid 10001 fiscus \
+# Nothing installs at run time, so pip goes: one less thing to patch.
+RUN python -m pip uninstall --yes pip \
+    && groupadd --system --gid 10001 fiscus \
     && useradd --system --uid 10001 --gid fiscus --home-dir /app --shell /usr/sbin/nologin fiscus \
     && mkdir -p /data \
     && chown fiscus:fiscus /data

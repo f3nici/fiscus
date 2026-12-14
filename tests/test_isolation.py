@@ -344,6 +344,31 @@ WRITES: list[tuple[str, dict[str, Any]]] = [
         '/tax/payments',
         {'amount': '1', 'quarter': '2026-07-01', 'paid_from': 'account:{account}'},
     ),
+    ('/loans/{loan}/offsets/{account}/unlink', {}),
+    # B's own new rows pointing at A's.
+    ('/accounts', {'name': 'x', 'type': 'offset', 'loan_id': '{loan}'}),
+    (
+        '/loans',
+        {
+            'name': 'x',
+            'principal': '500000',
+            'start_date': '2024-01-15',
+            'initial_rate': '6',
+            'balance': '480000',
+            'balance_date': '2026-09-01',
+            'repayment_account_id': '{account}',
+        },
+    ),
+    (
+        '/pay/schedules',
+        {
+            'name': 'x',
+            'frequency': 'weekly',
+            'anchor_date': '2026-10-01',
+            'net': '100',
+            'account_id': '{account}',
+        },
+    ),
 ]
 
 
