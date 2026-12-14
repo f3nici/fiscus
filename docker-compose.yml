@@ -15,6 +15,8 @@ services:
       FISCUS_BASE_URL: ${FISCUS_BASE_URL:?set FISCUS_BASE_URL in .env, e.g. https://fiscus.example.com}
       FISCUS_ORIGIN: ${FISCUS_ORIGIN:-}
       FISCUS_RP_ID: ${FISCUS_RP_ID:-}
+      # Every Docker network, so it works at first: narrow it in .env to the
+      # proxy's address (docs/guide.md).
       FISCUS_TRUSTED_PROXIES: ${FISCUS_TRUSTED_PROXIES:-172.16.0.0/12}
       FISCUS_TIMEZONE: ${FISCUS_TIMEZONE:-Australia/Perth}
       FISCUS_BACKUP_HOUR: ${FISCUS_BACKUP_HOUR:-2}

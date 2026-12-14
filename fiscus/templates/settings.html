@@ -18,7 +18,7 @@
       <div class="about">
         <h2>{% call titled('Passkeys', 'passkeys', 'About passkeys') %}How you sign in: one passkey for each phone or computer. There is no password.{% endcall %}</h2>
       </div>
-    <div class="card" data-passkey-register data-start="/settings/passkeys/options" data-finish="/settings/passkeys/verify">
+    <div class="card" id="passkeys">
       <ul class="list">
         {% for c in creds %}
           <li>
@@ -33,11 +33,13 @@
                 <input class="input" name="name" value="{{ c.name }}" maxlength="80" aria-label="Name">
                 <button class="btn btn-sm mt-sm" type="submit">Rename</button>
               </form>
-              {% if creds | length > 1 %}
+              {% if creds | length > 1 and confirmed %}
                 <form class="mt-sm" method="post" action="/settings/passkeys/{{ c.id }}/revoke" data-confirm="Revoke {{ c.name }}? That device will no longer sign in.">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                   <button class="btn btn-sm btn-danger" type="submit">Revoke</button>
                 </form>
+              {% elif creds | length > 1 %}
+                <p class="text-xs muted mt-sm">Confirm it is you below to revoke it.</p>
               {% else %}
                 <p class="text-xs muted mt-sm">Your only way to sign in, so it cannot be revoked.</p>
               {% endif %}
@@ -47,10 +49,20 @@
           <li class="muted">No passkeys.</li>
         {% endfor %}
       </ul>
-      <h3 class="mt">{% call titled('Add a passkey on this device', 'passkey', 'About adding a passkey') %}To add another phone or computer, sign in on it with a passkey you already have (most browsers offer a QR code to scan with your phone), then add one there. Lost every passkey? On the server, <code>python -m fiscus.cli recovery-link {{ user.username }}</code> prints a recovery link.{% endcall %}</h3>
-      <div class="field"><label class="label" for="passkey_name">Name</label><input class="input" id="passkey_name" name="passkey_name" maxlength="80"></div>
-      <div data-passkey-status class="hidden"></div>
-      <button class="btn btn-primary" type="button" data-passkey-go {{ 'disabled' if not passkeys_allowed }}>Add passkey</button>
+      {% if confirmed %}
+        <div data-passkey-register data-start="/settings/passkeys/options" data-finish="/settings/passkeys/verify">
+          <h3 class="mt">{% call titled('Add a passkey on this device', 'passkey', 'About adding a passkey') %}To add another phone or computer, sign in on it with a passkey you already have (most browsers offer a QR code to scan with your phone), then add one there. Lost every passkey? On the server, <code>python -m fiscus.cli recovery-link {{ user.username }}</code> prints a recovery link.{% endcall %}</h3>
+          <div class="field"><label class="label" for="passkey_name">Name</label><input class="input" id="passkey_name" name="passkey_name" maxlength="80"></div>
+          <div data-passkey-status class="hidden"></div>
+          <button class="btn btn-primary" type="button" data-passkey-go {{ 'disabled' if not passkeys_allowed }}>Add passkey</button>
+        </div>
+      {% else %}
+        <div data-passkey-confirm data-start="/settings/passkeys/confirm/options" data-finish="/settings/passkeys/confirm/verify">
+          <h3 class="mt">{% call titled('Add or revoke a passkey', 'passkey-confirm', 'About confirming it is you') %}Changing your passkeys asks for one you have first, so a device left signed in is not enough. Once confirmed, you have ten minutes.{% endcall %}</h3>
+          <div data-passkey-status class="hidden"></div>
+          <button class="btn btn-primary" type="button" data-passkey-go {{ 'disabled' if not passkeys_allowed }}>Confirm it is you</button>
+        </div>
+      {% endif %}
     </div>
     </section>
 

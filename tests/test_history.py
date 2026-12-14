@@ -195,12 +195,12 @@ def test_hide_amounts_without_the_script(env: Env) -> None:
     assert '<html lang="en-AU">' in a.get('/').text
     resp = a.post('/amounts', data={'back': '/budget?month=2026-09'})
     assert resp.status_code == 303 and resp.headers['location'] == '/budget?month=2026-09'
-    assert a.cookies.get('fiscus_hide_amounts') == '1'
+    assert a.cookies.get('__Host-fiscus-hide-amounts') == '1'
     page = a.get('/bills').text
     assert '<html lang="en-AU" class="hide-amounts">' in page
     assert 'aria-pressed="true"' in page
     # Never sent off the site.
     resp = a.post('/amounts', data={'back': '//elsewhere.example/'})
     assert resp.headers['location'] == '/'
-    assert a.cookies.get('fiscus_hide_amounts') is None
+    assert a.cookies.get('__Host-fiscus-hide-amounts') is None
     assert 'aria-pressed="false"' in a.get('/').text

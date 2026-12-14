@@ -10,15 +10,24 @@ from __future__ import annotations
 import asyncio
 import logging
 import shutil
+from pathlib import Path
 
 from sqlalchemy import delete, select
 
 from fiscus.clock import utcnow_naive
-from fiscus.models import AuthChallenge, AuthSession, User
+from fiscus.models import AuthChallenge, AuthSession, Import, User
 from fiscus.services import backup, reminders
 from fiscus.web import AppContext
 
 log = logging.getLogger('fiscus.jobs')
+
+
+def _remove(path: Path) -> None:
+    """Delete a file left behind; one that cannot be is logged and left."""
+    try:
+        path.unlink(missing_ok=True)
+    except OSError as exc:
+        log.warning('could not remove %s: %s', path, exc)
 
 
 def housekeeping(c: AppContext) -> None:
@@ -26,13 +35,20 @@ def housekeeping(c: AppContext) -> None:
     with c.sessions() as db:
         db.execute(delete(AuthChallenge).where(AuthChallenge.expires_at <= now))
         db.execute(delete(AuthSession).where(AuthSession.expires_at <= now))
+        # Bank statements staged by imports from before D37 that nobody
+        # finished. The row names its file, a bare name in the upload folder.
+        for imp in db.execute(select(Import).where(Import.stored_path != '')).scalars():
+            name = imp.stored_path
+            if Path(name).name == name and name not in ('.', '..'):
+                _remove(c.settings.upload_dir / name)
+            imp.stored_path = ''
         db.commit()
     # Budget and bill files staged for a preview nobody finished.
     cutoff = c.clock.now().timestamp() - 86400
     for pattern in ('budget-*', 'bills-*'):
         for f in c.settings.upload_dir.glob(pattern):
             if f.stat().st_mtime < cutoff:
-                f.unlink(missing_ok=True)
+                _remove(f)
     # Backup downloads remove their copy once sent; one cut short (a dropped
     # connection, a bad Range header) leaves it, a whole database, behind.
     stale = c.clock.now().timestamp() - 3600
@@ -59,7 +75,11 @@ def tick(c: AppContext, state: dict[str, str]) -> None:
     hour_key = local.strftime('%Y-%m-%d %H')
     if state.get('hour') != hour_key:
         state['hour'] = hour_key
-        housekeeping(c)
+        # Housekeeping failing is no reason to skip reminders or the backup.
+        try:
+            housekeeping(c)
+        except Exception:
+            log.exception('housekeeping failed')
         run_reminders(c)
         if local.hour == c.settings.backup_hour and state.get('backup') != local.date().isoformat():
             path = backup.nightly(c.settings, c.engine, c.clock)

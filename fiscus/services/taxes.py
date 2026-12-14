@@ -14,7 +14,7 @@ from fiscus.domain import tax
 from fiscus.domain.pay import OpenPayday
 from fiscus.models import Account, Goal, GoalMove, Payslip, TaxDeduction, TaxPayment, User
 from fiscus.money import round_div
-from fiscus.services import goals, ledger, pay
+from fiscus.services import budgeting, goals, ledger, pay
 from fiscus.services.access import maybe_owned, owned
 
 
@@ -111,15 +111,17 @@ def view(db: Session, user: User, today: date, tax_dir: Path | None = None) -> T
             untaxed.append(ps.name)
     # Irregular pay has no paydays: a typical month for each month left, from
     # tomorrow, as the forecast has it (or each month as it went last year,
-    # D77); today's payments are in the year to date (D74). Its own gross and
-    # tax are for a typical month.
+    # D77), less payments already dated in the month, which are counted
+    # above; today's are in the year to date (D74). Its own gross and tax
+    # are for a typical month.
+    start_day = budgeting.start_day(db, user)
     for e in expected:
         ps = e.schedule
         if not pay.is_irregular(ps):
             continue
         last = fy_end if ps.end_date is None else min(fy_end, ps.end_date)
         first = max(today + timedelta(days=1), ps.anchor_date)
-        net = sum(c for _d, c in e.spread(first, last))
+        net = sum(c for _d, c in pay.to_come(db, user, e, first, last, start_day))
         if net <= 0:
             continue
         typed = ps.net_cents > 0

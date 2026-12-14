@@ -276,10 +276,18 @@ def now_at(db: Session, user: User, before: dict[int, int], today: date) -> str:
 
 
 def balance_history(
-    db: Session, user: User, account_ids: list[int], start: date, end: date
+    db: Session,
+    user: User,
+    account_ids: list[int],
+    start: date,
+    end: date,
+    *,
+    credit_only: bool = False,
 ) -> tuple[dict[date, int], date]:
     """The accounts' combined end-of-day balance for each day in [start, end],
-    as known on the day, and the first day all of them are known.
+    as known on the day, and the first day all of them are known. With
+    `credit_only`, an account overdrawn on a day counts as nothing that day,
+    as an offset account does (`loan.offset_of`).
 
     An account's balance is its last typed-in figure on or before the day,
     with any transactions after it added (D45). Before its first one the account is
@@ -314,9 +322,10 @@ def balance_history(
     for aid, acct in accts.items():
         moved = _Running(moves[aid])
         recs = records.get(aid)
+        floor = 0 if credit_only else None
         if not recs:
             for day in days:
-                out[day] += acct.opening_balance_cents + moved.to(day)
+                out[day] += _at_least(acct.opening_balance_cents + moved.to(day), floor)
             continue
         rec_dates = [d for d, _ in recs]
         known_from = max(known_from, rec_dates[0])
@@ -325,8 +334,12 @@ def balance_history(
             if i < 0:
                 continue
             on, cents = recs[i]
-            out[day] += cents + moved.to(day) - moved.to(on)
+            out[day] += _at_least(cents + moved.to(day) - moved.to(on), floor)
     return out, known_from
+
+
+def _at_least(cents: int, floor: int | None) -> int:
+    return cents if floor is None else max(floor, cents)
 
 
 class _Running:

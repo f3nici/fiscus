@@ -58,10 +58,9 @@
     {% call sheet('move-sheet', 'Put money in or take it out') %}
     <form id="move" method="post" action="/buckets/{{ goal.id }}/move">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <p class="muted text-xs">Putting money in marks it as set aside inside {{ account.name if account else 'your accounts' }}; nothing moves between accounts. Taking it out is spending it (flights, say): it comes off {{ account.name if account else 'your spending account' }} too, until you next type that balance in. To free money without spending it, change Holds now under Edit.</p>
       <div class="form-grid">
         <div class="field">
-          <label class="label" for="move_direction">Direction</label>
+          <span class="label"><label for="move_direction">Direction</label>{% call help('move', 'About putting in and taking out') %}Putting money in marks it as set aside inside {{ account.name if account else 'your accounts' }}; nothing moves between accounts.<span class="p">Taking it out is spending it (flights, say): it comes off {{ account.name if account else 'your spending account' }} too, until you next type that balance in. To free money without spending it, change Holds now under Edit.</span>{% endcall %}</span>
           <select class="input" id="move_direction" name="direction">
             <option value="in">Put in</option>
             <option value="out">Take out</option>
@@ -100,6 +99,8 @@
   {% call sheet('bucket-edit-sheet', 'Edit ' ~ goal.name) %}
   <form id="bucket-edit" method="post" action="/buckets/{{ goal.id }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {# A link or a page left open from before D86 still opens this. #}
+    <span id="goal-edit" hidden></span>
     <div class="form-grid">
       <div class="field">
         <label class="label" for="name">Name</label>
@@ -109,7 +110,7 @@
         <label class="label" for="account_id">Held in</label>
         <select class="input" id="account_id" name="account_id">
           <option value="0">No particular account</option>
-          {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if goal.account_id == a.id else '' }}>{{ a.name }}</option>{% endfor %}
+          {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if goal.account_id == a.id else '' }}>{{ a.name }}{{ ' (closed)' if a.archived else '' }}</option>{% endfor %}
         </select>
       </div>
       <div class="field">
@@ -133,6 +134,7 @@
       <div class="field">
         <label class="label" for="holds">Holds now</label>
         <input class="input" id="holds" name="holds" inputmode="decimal" value="{{ v.held_cents | money_plain }}">
+        <input type="hidden" name="holds_was" value="{{ v.held_cents | money_plain }}">
         <small>Change it to correct what is set aside, or to free money without spending it. The difference is recorded below; no account moves.</small>
       </div>
       <div class="full">

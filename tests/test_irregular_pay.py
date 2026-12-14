@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from fiscus.domain import recurrence
 from fiscus.domain.forecast import Flow, ForecastInput, IrregularSpread, apply_scenario, run
-from fiscus.domain.pay import IrregularPay, match_irregular, spread, typical_month
+from fiscus.domain.pay import IrregularPay, less_paid, match_irregular, spread, typical_month
 from fiscus.models import PaySchedule, Payslip, Scenario, User
 from fiscus.money import fmt, round_div
 from fiscus.services import budgeting, calendar_events, forecasting, ledger, pay, taxes
@@ -80,6 +80,84 @@ def test_a_month_spread_over_its_days_adds_up() -> None:
     odd = spread(1000_01, date(2026, 10, 2), date(2027, 10, 1))
     assert sum(c for _d, c in odd) == 1000_01 * 12
     assert spread(1000_00, TODAY, TODAY - timedelta(days=1)) == []
+
+
+def test_payments_dated_in_a_month_come_off_its_spread() -> None:
+    def month_of(day: date) -> date:
+        return day.replace(day=1)
+
+    days = spread(3650_00, date(2026, 10, 2), date(2026, 11, 30))  # $120 a day
+    october = [x for x in days if x[0].month == 10]
+    november = [x for x in days if x[0].month == 11]
+    # October's 1st is gone by: its whole month is that and these days.
+    gone = {date(2026, 10, 1): 120_00}
+    # More than October expects: nothing more to come in it.
+    assert less_paid(days, [(date(2026, 10, 11), 5000_00)], month_of, gone) == november
+    # Less: October expects its whole month, so $2,720 more, shared over its
+    # days to the cent.
+    part = less_paid(days, [(date(2026, 10, 1), 1000_00)], month_of, gone)
+    assert sum(c for d, c in part if d.month == 10) == 31 * 120_00 - 1000_00
+    assert [c for d, c in part if d.month == 11] == [c for _d, c in november]
+    assert {d for d, _c in part} == {d for d, _c in days}
+    # None: as it was.
+    assert less_paid(days, [], month_of, gone) == days
+    assert less_paid(october, [(date(2026, 11, 3), 99_00)], month_of, gone) == october
+
+
+def test_paid_on_pace_leaves_the_rest_of_the_month_to_come() -> None:
+    """Half a month paid by the middle of it leaves the other half to come,
+    not half less what was paid."""
+
+    def month_of(day: date) -> date:
+        return day.replace(day=1)
+
+    gone = {date(2026, 10, 1): 15 * 120_00}
+    rest = spread(3650_00, date(2026, 10, 16), date(2026, 10, 31))  # 16 days
+    paid_half = less_paid(rest, [(date(2026, 10, 8), 1860_00)], month_of, gone)
+    assert sum(c for _d, c in paid_half) == 31 * 120_00 - 1860_00
+    # Behind: the days still to come keep their own spread, no more.
+    behind = less_paid(rest, [(date(2026, 10, 8), 500_00)], month_of, gone)
+    assert behind == rest
+
+
+def test_a_payment_dated_ahead_is_not_counted_beside_its_typical_month(env: Env) -> None:
+    """The budget expects the larger of the payments in a month and a
+    typical month; the forecast and the tax estimate expect the same."""
+    alex = env.user('alex')
+    a = env.login(alex)
+    acct = make_account(a)
+    sid = irregular(a, acct, net='3000')
+    # Less than the rest of a typical month: the rest is still to come.
+    payment(a, sid, '2026-10-20', '1000')
+    with env.db() as db:
+        user = me(db, alex)
+        start, end = budgeting.period(db, user, TODAY)
+        mine = [f for f in forecasting.build_input(db, user, TODAY, 12).flows if f.ref == sid]
+        # A payment more than today's share: October expects its whole month.
+        october = sum(c for _d, c in spread(3000_00, TODAY + timedelta(days=1), end))
+        today_share = sum(c for _d, c in spread(3000_00, TODAY, TODAY))
+        assert sum(f.amount_cents for f in mine if f.date <= end) == october + today_share
+    # More: October expects what is dated in it, and nothing on top.
+    payment(a, sid, '2026-10-11', '4000')
+    with env.db() as db:
+        user = me(db, alex)
+        assert budgeting.expected_pay(db, user, start, end, TODAY) == 5000_00
+        mine = [f for f in forecasting.build_input(db, user, TODAY, 12).flows if f.ref == sid]
+        assert [(f.date, f.amount_cents) for f in mine if f.date <= end] == [
+            (date(2026, 10, 11), 4000_00),
+            (date(2026, 10, 20), 1000_00),
+        ]
+        # November as before: its days of the spread from tomorrow.
+        november = budgeting.period(db, user, end + timedelta(days=1))
+        days = spread(3000_00, TODAY + timedelta(days=1), november[1])
+        assert sum(f.amount_cents for f in mine if november[0] <= f.date <= november[1]) == sum(
+            c for d, c in days if d >= november[0]
+        )
+        # The tax estimate: the payments, then a typical month from November.
+        tv = taxes.view(db, user, TODAY)
+        year = spread(3000_00, TODAY + timedelta(days=1), date(2027, 6, 30))
+        rest = sum(c for d, c in year if d >= november[0])
+        assert tv.projected.income_cents == 5000_00 + rest
 
 
 def test_a_pay_change_to_irregular_pay_is_by_the_month() -> None:

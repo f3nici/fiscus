@@ -29,6 +29,8 @@ dev = [
   # Starlette's TestClient: httpx there is deprecated.
   "httpx2==2.13.1",
   "mypy==2.4.0",
+  # Known vulnerabilities in the locked dependencies, in CI.
+  "pip-audit==2.10.1",
   "playwright==1.63.0",
   "pytest==9.1.1",
   "ruff==0.16.10",

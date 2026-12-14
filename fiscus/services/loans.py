@@ -90,7 +90,7 @@ class LoanSummary:
 def summarise(db: Session, user: User, loan: Loan, today: date) -> LoanSummary:
     spec = loan_spec(db, loan)
     balances = ledger.balances(db, user, today)
-    offset_now = sum(max(0, balances.get(a, 0)) for a in spec.offset_account_ids)
+    offset_now = loan_math.offset_of(balances, spec.offset_account_ids)
 
     month_start = today.replace(day=1)
     fy_start, _ = fy_bounds(today)
@@ -99,7 +99,9 @@ def summarise(db: Session, user: User, loan: Loan, today: date) -> LoanSummary:
         start = max(start, loan.start_date)
         if start > today:
             return 0, None
-        daily, known = ledger.balance_history(db, user, list(spec.offset_account_ids), start, today)
+        daily, known = ledger.balance_history(
+            db, user, list(spec.offset_account_ids), start, today, credit_only=True
+        )
         saved = loan_math.interest_saved(loan.balance_cents, spec.rates, daily)
         return saved, (known if known > start else None)
 
@@ -179,7 +181,7 @@ def scheduled(db: Session, user: User, start: date, end: date, today: date) -> l
     out: list[Repayment] = []
     for loan in loans:
         spec = loan_spec(db, loan)
-        offset = sum(max(0, balances.get(a, 0)) for a in spec.offset_account_ids)
+        offset = loan_math.offset_of(balances, spec.offset_account_ids)
         acct = loan.repayment_account_id if loan.repayment_account_id in open_ids else None
         for day, cents in repayments(spec, start, end, offset):
             m = marked.get((loan.id, day))

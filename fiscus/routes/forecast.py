@@ -347,6 +347,10 @@ async def add_adjustment(
         elif kind == 'extra_repayment':
             loan = get_owned(db, Loan, int_or(f('loan_id')), user)
             from_acct = maybe_owned(db, Account, int_or(f('account_id')), user)
+            if from_acct is None and loan.repayment_account_id is None:
+                raise FormError(
+                    f'Choose the account it comes from: {loan.name} has no repayment account'
+                )
             params = {
                 'loan_id': loan.id,
                 'date': req_date(f('date'), 'Date').isoformat(),

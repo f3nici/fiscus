@@ -29,6 +29,8 @@
 
   {% call sheet('bucket-sheet', 'Add a bucket') %}
     <form id="new-bucket" method="post" action="/buckets">
+      {# A link or a page left open from before D86 still opens this. #}
+      <span id="new-goal" hidden></span>
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="form-grid">
         <div class="field">
@@ -43,7 +45,7 @@
           </select>
         </div>
         <div class="field">
-          <label class="label" for="bucket_target">Target (optional)</label>
+          <span class="label"><label for="bucket_target">Target (optional)</label>{% call help('bucket-target', 'About targets and budget lines') %}Leave the target and date blank for a bucket with no end, like general savings. With both, it shows how much to put in each month to fill it in time.<span class="p">Give it budget lines to save from (all your yearly bills, say) and each of those lines gets a Put aside button, which spends the money from the line and drops it into the bucket at once.</span>{% endcall %}</span>
           <input class="input" id="bucket_target" name="target" inputmode="decimal" placeholder="6000.00">
         </div>
         <div class="field">
@@ -65,7 +67,6 @@
           <label class="check"><input type="checkbox" name="is_tax" value="true"> <span>This is my tax money (counted on the <a href="/tax">Tax</a> page)</span></label>
         </div>
       </div>
-      <p class="muted text-xs">Leave the target and date blank for a bucket with no end, like general savings. With both, it shows how much to put in each month to fill it in time. Give it budget lines to save from (all your yearly bills, say) and each of those lines gets a Put aside button, which spends the money from the line and drops it into the bucket at once.</p>
       <div class="sheet-actions"><button class="btn btn-primary" type="submit">Add bucket</button></div>
     </form>
   {% endcall %}

@@ -276,15 +276,16 @@ def test_one_goal_saves_from_several_lines(env: Env) -> None:
             f'/buckets/{goal}/move',
             data={'amount': amount, 'as_spent': 'true', 'category_id': str(ids[name])},
         )
-    # A line that is not the goal's is not spent from: an ordinary move in.
-    a.post(
+    # A line that is not the goal's is not spent from, nor put in instead.
+    resp = a.post(
         f'/buckets/{goal}/move',
         data={'amount': '5', 'as_spent': 'true', 'category_id': str(ids['Roadside'])},
     )
+    assert 'Choose%20a%20budget%20line' in resp.headers['set-cookie']
     with env.db() as db:
         spent = {s.category_id: s.amount_cents for s in db.execute(select(BudgetSpend)).scalars()}
         held = sum(m.amount_cents for m in db.execute(select(GoalMove)).scalars())
-    assert spent == {ids['Car insurance']: 30_00, ids['Rego']: 20_00} and held == 55_00
+    assert spent == {ids['Car insurance']: 30_00, ids['Rego']: 20_00} and held == 50_00
 
     # A line saves into one goal: ticking it on another takes it over.
     other = _goal(a, name='Car', category_id=str(ids['Rego']))
@@ -365,7 +366,9 @@ def test_goals_became_buckets_and_old_links_still_land(env: Env) -> None:
     a = env.login(env.user('alex'))
     page = a.get('/buckets').text
     assert '<h1><span class="titled"><span>Buckets</span>' in page
-    assert 'Add a bucket' in page and 'goal' not in page.lower()
+    # Every word a person reads; the ids kept for old links are not read.
+    words = page.replace('id="new-goal"', '')
+    assert 'Add a bucket' in page and 'goal' not in words.lower()
     resp = a.get('/goals', follow_redirects=False)
     assert resp.status_code == 308 and resp.headers['location'] == '/buckets'
     resp = a.get('/goals/7?x=1', follow_redirects=False)
@@ -378,3 +381,133 @@ def test_goals_became_buckets_and_old_links_still_land(env: Env) -> None:
     with env.db() as db:
         car = db.execute(select(Goal.id).where(Goal.name == 'Car')).scalar_one()
     assert resp.url.path == f'/buckets/{car}'
+
+
+def _held(env: Env, goal: int) -> int:
+    with env.db() as db:
+        g = db.get(Goal, goal)
+        assert g is not None
+        return sum(m.amount_cents for m in g.moves)
+
+
+def test_holds_now_changes_only_when_the_person_changes_it(env: Env) -> None:
+    a = env.login(env.user('alex'))
+    trip = _goal(a, name='Trip', saved='300')
+    # The edit form was loaded at $300; $100 more goes in from another tab.
+    a.post(f'/buckets/{trip}/move', data={'amount': '100'})
+    a.post(f'/buckets/{trip}', data={'name': 'Trip', 'holds': '300.00', 'holds_was': '300.00'})
+    assert _held(env, trip) == 400_00
+    # Changed, it is what was typed.
+    a.post(f'/buckets/{trip}', data={'name': 'Trip', 'holds': '250', 'holds_was': '400.00'})
+    assert _held(env, trip) == 250_00
+
+
+def test_a_bucket_below_nothing_still_saves_unchanged(env: Env) -> None:
+    alex = env.user('alex')
+    a = env.login(alex)
+    trip = _goal(a, name='Trip')
+    with env.db() as db:
+        db.add(
+            GoalMove(
+                user_id=alex.id,
+                goal_id=trip,
+                date=date(2026, 9, 1),
+                amount_cents=-1_000_00,
+                note='',
+                created_at=env.clock.now(),
+            )
+        )
+        db.commit()
+    page = a.get(f'/buckets/{trip}').text
+    assert 'name="holds_was" value="-1000.00"' in page
+    resp = a.post(
+        f'/buckets/{trip}', data={'name': 'Road trip', 'holds': '-1000.00', 'holds_was': '-1000.00'}
+    )
+    assert 'Road%20trip%20saved' in resp.headers['set-cookie']
+    resp = a.post(f'/buckets/{trip}', data={'name': 'Trip', 'holds': '-5', 'holds_was': '-1000.00'})
+    assert 'cannot%20be%20negative' in resp.headers['set-cookie']
+    assert _held(env, trip) == -1_000_00
+
+
+def test_a_put_aside_from_a_line_no_longer_saving_into_it_is_refused(env: Env) -> None:
+    a = env.login(env.user('alex'))
+    a.post('/budget', data={'new_category': 'Utilities', 'amount': '250'})
+    with env.db() as db:
+        cid = db.execute(select(Category.id).where(Category.name == 'Utilities')).scalar_one()
+    first = _goal(a, name='First', category_id=str(cid))
+    # The line moves to another bucket while the budget page is open.
+    _goal(a, name='Second', category_id=str(cid))
+    resp = a.post(
+        f'/buckets/{first}/move',
+        data={'amount': '50', 'as_spent': 'true', 'category_id': str(cid)},
+    )
+    assert 'No%20budget%20line%20saves%20into%20First%20now' in resp.headers['set-cookie']
+    with env.db() as db:
+        assert db.execute(select(func.count(GoalMove.id))).scalar() == 0
+        assert db.execute(select(func.count(BudgetSpend.id))).scalar() == 0
+    # "No, just put it in" is still a plain move.
+    a.post(f'/buckets/{first}/move', data={'amount': '50', 'as_spent': 'true', 'category_id': '-1'})
+    assert _held(env, first) == 50_00
+
+
+def test_a_bucket_keeps_its_closed_account_when_edited(env: Env) -> None:
+    a = env.login(env.user('alex'))
+    old = make_account(a, 'Old saver', 'savings', '500')
+    pot = _goal(a, name='Pot', account_id=str(old))
+    with env.db() as db:
+        acct = db.get(Account, old)
+        assert acct is not None
+        acct.archived = True
+        db.commit()
+    page = a.get(f'/buckets/{pot}').text
+    assert f'<option value="{old}" selected>Old saver (closed)</option>' in page
+    a.post(f'/buckets/{pot}', data={'name': 'Pot', 'account_id': str(old)})
+    with env.db() as db:
+        g = db.get(Goal, pot)
+        assert g is not None and g.account_id == old
+
+
+def test_a_target_of_nothing_is_no_target(env: Env) -> None:
+    a = env.login(env.user('alex'))
+    resp = a.post('/buckets', data={'name': 'X', 'target': '0', 'target_date': '2027-01-01'})
+    assert 'Give%20a%20target%20amount' in resp.headers['set-cookie']
+    pot = _goal(a, name='Pot', target='0')
+    with env.db() as db:
+        g = db.get(Goal, pot)
+        assert g is not None and g.target_cents is None
+
+
+def test_taking_out_counts_only_what_is_there_by_then(env: Env) -> None:
+    a = env.login(env.user('alex'))
+    trip = _goal(a, name='Trip')
+    a.post(f'/buckets/{trip}/move', data={'amount': '300', 'on': '2026-10-08'})
+    # Put in next week, it is not there to take out today.
+    resp = a.post(f'/buckets/{trip}/move', data={'amount': '100', 'direction': 'out'})
+    assert 'Trip%20holds%20%240.00%2C%20so' in resp.headers['set-cookie']
+    a.post(f'/buckets/{trip}/move', data={'amount': '100', 'direction': 'out', 'on': '2026-10-09'})
+    # $100 set to come out on the 9th leaves $200 to take out on the 8th.
+    resp = a.post(
+        f'/buckets/{trip}/move', data={'amount': '250', 'direction': 'out', 'on': '2026-10-08'}
+    )
+    assert 'can%20spare%20%24200.00%20on%2008%20Oct' in resp.headers['set-cookie']
+    # A take-out recorded late counts what is there today.
+    a.post(f'/buckets/{trip}/move', data={'amount': '50'})
+    a.post(f'/buckets/{trip}/move', data={'amount': '50', 'direction': 'out', 'on': '2026-09-29'})
+    assert _held(env, trip) == 200_00
+
+
+def test_old_goal_links_keep_their_path_as_sent_and_open_their_sheets(env: Env) -> None:
+    a = env.login(env.user('alex'))
+    resp = a.get('/goals/7%3Fx/a%2Fb?y=1', follow_redirects=False)
+    assert resp.status_code == 308
+    assert resp.headers['location'] == '/buckets/7%3Fx/a%2Fb?y=1'
+    # `/goals` itself sent encoded.
+    resp = a.get('/goal%73/7', follow_redirects=False)
+    assert resp.status_code == 308 and resp.headers['location'] == '/buckets/7'
+    page = a.get('/buckets').text
+    sheet = page[page.index('id="bucket-sheet"') :]
+    assert '<span id="new-goal" hidden></span>' in sheet[: sheet.index('</dialog>')]
+    pot = _goal(a, name='Pot')
+    page = a.get(f'/buckets/{pot}').text
+    sheet = page[page.index('id="bucket-edit-sheet"') :]
+    assert '<span id="goal-edit" hidden></span>' in sheet[: sheet.index('</dialog>')]

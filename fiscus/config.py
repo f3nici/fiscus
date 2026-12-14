@@ -104,6 +104,16 @@ class Settings:
     def csrf_cookie(self) -> str:
         return '__Host-fiscus-csrf' if self.cookie_secure else 'fiscus_csrf'
 
+    @property
+    def flash_cookie(self) -> str:
+        # Prefixed too, so a sibling subdomain cannot put words in a message.
+        return '__Host-fiscus-flash' if self.cookie_secure else 'fiscus_flash'
+
+    @property
+    def hide_amounts_cookie(self) -> str:
+        # Set by the page's script as well (app.js), by the same rule.
+        return '__Host-fiscus-hide-amounts' if self.cookie_secure else 'fiscus_hide_amounts'
+
 
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     env = os.environ if env is None else env

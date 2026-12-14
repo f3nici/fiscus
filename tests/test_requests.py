@@ -10,12 +10,13 @@ from collections.abc import MutableMapping
 from typing import Any
 
 import pytest
-from sqlalchemy import func, select
+from fastapi.testclient import TestClient
+from sqlalchemy import delete, event, func, select
 from sqlalchemy.orm import Session
 
 from fiscus.clock import utcnow_naive
 from fiscus.domain.uploads import ImportError_
-from fiscus.models import Category, User, WebAuthnCredential
+from fiscus.models import AuthSession, Category, User, WebAuthnCredential
 from fiscus.services.users import passkey_count
 from tests.conftest import ORIGIN, CsrfClient, Env
 
@@ -262,7 +263,7 @@ def test_dates_far_off_are_refused_or_ignored(env: Env) -> None:
 def test_a_body_too_large_is_refused_before_it_is_read(
     env: Env, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr('fiscus.web.MAX_BODY', 1000)
+    monkeypatch.setattr('fiscus.web.MAX_FORM', 1000)
     a = env.login(env.user('alex'))
     resp = a.post('/categories', data={'name': 'x' * 2000})
     assert resp.status_code == 413
@@ -273,7 +274,7 @@ def test_a_body_too_large_is_refused_before_it_is_read(
 
 
 def test_a_streamed_body_too_large_is_refused(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr('fiscus.web.MAX_BODY', 1000)
+    monkeypatch.setattr('fiscus.web.MAX_FORM', 1000)
     a = env.login(env.user('alex'))
     token = a.cookies.get('__Host-fiscus-csrf') or a.get('/healthz').cookies['__Host-fiscus-csrf']
 
@@ -287,6 +288,46 @@ def test_a_streamed_body_too_large_is_refused(env: Env, monkeypatch: pytest.Monk
         headers={'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': token},
     )
     assert resp.status_code == 413
+
+
+def test_only_someone_signed_in_sends_files(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A stranger's upload is held to a form's size before anything reads
+    it; a signed-in person's to a file's."""
+    monkeypatch.setattr('fiscus.web.MAX_FORM', 1000)
+    file = {'file': ('budget.csv', b'Category,Amount\nFood,' + b'1' * 5000, 'text/csv')}
+    stranger = env.client()
+    resp = stranger.post('/budget/import', files=file)
+    assert resp.status_code == 413 and 'to send at once' in resp.text
+    a = env.login(env.user('alex'))
+    resp = a.post('/budget/import', files=file)
+    assert resp.status_code == 303 and resp.headers['location'].startswith('/budget/import/')
+    # A session that has ended is a stranger's.
+    with env.db() as db:
+        db.execute(delete(AuthSession))
+        db.commit()
+    assert a.post('/budget/import', files=file).status_code == 413
+
+
+def test_signing_in_takes_a_small_body(env: Env) -> None:
+    c = env.client()
+    resp = c.post('/auth/passkey/options', json={'username': 'x' * 70_000})
+    assert resp.status_code == 413 and '64 KB' in resp.text
+
+
+def test_a_post_without_the_csrf_cookie_is_refused_before_its_form_is_read(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def never(*_a: Any, **_k: Any) -> Any:
+        raise AssertionError('the form was read')
+
+    monkeypatch.setattr('starlette.requests.Request.form', never)
+    c = TestClient(env.app, base_url=ORIGIN, follow_redirects=False)
+    resp = c.post(
+        '/auth/logout',
+        content=b'csrf_token=x',
+        headers={'Content-Type': 'application/x-www-form-urlencoded'},
+    )
+    assert resp.status_code == 403
 
 
 # ------------------------------------------------------------ forecast cache
@@ -306,3 +347,25 @@ def test_turning_a_chart_line_off_keeps_the_forecast_cache(env: Env) -> None:
     assert version() == before
     a.post('/settings/forecast', data={'low_balance': '100', 'forecast_months': '12'})
     assert version() > before
+
+
+def test_a_page_reads_the_settings_once(env: Env) -> None:
+    """The identity map holds rows weakly, so settings_for read the row again
+    each time it was dropped: 26 times on the budget."""
+    a = env.login(env.user('alex'))
+    a.post('/budget', data={'new_category': 'Groceries', 'amount': '600'})
+    reads: list[str] = []
+
+    def seen(conn: Any, cursor: Any, statement: str, *rest: Any) -> None:
+        if 'FROM user_settings' in statement:
+            reads.append(statement)
+
+    engine = env.ctx.engine
+    event.listen(engine, 'before_cursor_execute', seen)
+    try:
+        for page in ('/budget', '/', '/forecast', '/calendar'):
+            reads.clear()
+            assert a.get(page).status_code == 200
+            assert len(reads) <= 1, (page, len(reads))
+    finally:
+        event.remove(engine, 'before_cursor_execute', seen)
