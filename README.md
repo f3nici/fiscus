@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/docker/v/f3nici/fiscus?sort=semver&label=release&color=1d4ed8" alt="Latest release">
+  <img src="https://img.shields.io/github/v/release/f3nici/fiscus?sort=semver&label=release&color=1d4ed8" alt="Latest release">
   <img src="https://img.shields.io/badge/runs%20on-Docker-2496ed" alt="Runs on Docker">
   <img src="https://img.shields.io/badge/sign%20in-passkeys-14b8a6" alt="Passkeys">
   <img src="https://img.shields.io/badge/made%20for-Australia-f59e0b" alt="Made for Australia">
@@ -20,7 +20,7 @@
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
-  <a href="#what-it-does">What it does</a> ·
+  <a href="#features">Features</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="docs/guide.md">Guide</a>
 </p>
@@ -30,7 +30,9 @@
   <img src="docs/screenshots/dashboard.png" alt="The dashboard: free to spend, every account, unbudgeted money, tax set aside, what the offset saved, the next 14 days with the balance after each, free to spend over three months, and what is left in each budget line">
 </picture>
 
-## Why Fiscus
+## Features
+
+### Why Fiscus
 
 Most budgeting apps want your bank login, a subscription, or both. Fiscus wants
 neither. It runs in one container on your own server, keeps everything in one
@@ -51,7 +53,7 @@ It is built for the way an Australian household runs:
 - Rego, council rates and insurance saved up a month at a time, so the month
   they fall due is not over budget.
 
-## What it does
+### What it does
 
 **🏠 Dashboard.** Free to spend first, then overdue bills, balances, what is
 left in each budget line, the next 14 days with the balance after each, your
@@ -183,6 +185,22 @@ and the image tags (`latest` for releases, `beta` for what is on `main`).
 From then on: take spending off as it happens, mark bills paid, and type your
 balances in whenever you check the bank.
 
+## Configuration
+
+Settings go in `.env` beside `docker-compose.yml`; [`.env.example`](.env.example)
+lists every one with what it does. The ones most installs touch:
+
+| Variable | What it sets |
+| --- | --- |
+| `FISCUS_BASE_URL` | Required: the HTTPS address you open Fiscus at |
+| `TAG` | `latest` (the newest release), a version such as `1.9.0`, or `beta` |
+| `IMAGE_PREFIX` | `ghcr.io/f3nici/fiscus`, or the Docker Hub mirror `docker.io/f3nici/fiscus` |
+| `FISCUS_TRUSTED_PROXIES` | Your reverse proxy's address, so sign-in limits count the right people |
+| `FISCUS_TIMEZONE` | Decides what "today" is (default `Australia/Perth`) |
+| `FISCUS_BACKUP_HOUR`, `FISCUS_BACKUP_RETENTION_DAYS` | When the nightly backup runs and how long each is kept |
+
+The [guide](docs/guide.md#configuration) explains each in full.
+
 ## Backups and recovery
 
 The database is copied to `/data/backups` every night and kept for 14 days.
@@ -205,11 +223,14 @@ pytest
 ```
 
 Python 3.12, FastAPI, SQLAlchemy on SQLite, and Jinja2 with HTMX. No frontend
-build step and no JavaScript framework. The design notes are in [`docs/`](docs), and
-[`CLAUDE.md`](CLAUDE.md) lists the rules the tests hold.
+build step and no JavaScript framework. The design notes are in [`docs/`](docs),
+[`CLAUDE.md`](CLAUDE.md) lists the rules the tests hold, and
+[`STANDARDS.md`](STANDARDS.md) is the build standard shared with Fenici's other
+apps. Changes are listed in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Licence
 
 [PolyForm Noncommercial 1.0.0](LICENSE), copyright Fenici. Free for
-noncommercial use, including running it for your own household. Bundled: htmx
+noncommercial use, including running it for your own household. Commercial use
+needs a written licence: see [COMMERCIAL-LICENCE.md](COMMERCIAL-LICENCE.md). Bundled: htmx
 (0BSD), uPlot (MIT), vue-cal's stylesheet (MIT) and Geist (OFL).

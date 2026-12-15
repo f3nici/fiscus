@@ -1,9 +1,12 @@
 # Fiscus from the published image; settings go in .env (see .env.example).
+# The image is on GitHub's registry. The Docker Hub name it had,
+# docker.io/f3nici/fiscus, is still published as a mirror and still works:
+# set IMAGE_PREFIX to it in .env to keep pulling from there.
 name: fiscus
 
 services:
   fiscus:
-    image: ${IMAGE_PREFIX:-docker.io/f3nici/fiscus}:${TAG:-latest}
+    image: ${IMAGE_PREFIX:-ghcr.io/f3nici/fiscus}:${TAG:-latest}
     container_name: fiscus
     restart: unless-stopped
     ports:
@@ -15,6 +18,7 @@ services:
       FISCUS_BASE_URL: ${FISCUS_BASE_URL:?set FISCUS_BASE_URL in .env, e.g. https://fiscus.example.com}
       FISCUS_ORIGIN: ${FISCUS_ORIGIN:-}
       FISCUS_RP_ID: ${FISCUS_RP_ID:-}
+      FISCUS_RP_NAME: ${FISCUS_RP_NAME:-Fiscus}
       # Every Docker network, so it works at first: narrow it in .env to the
       # proxy's address (docs/guide.md).
       FISCUS_TRUSTED_PROXIES: ${FISCUS_TRUSTED_PROXIES:-172.16.0.0/12}
