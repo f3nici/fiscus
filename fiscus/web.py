@@ -54,15 +54,21 @@ class UserView:
     display_name: str
     is_admin: bool
     tabs: tuple[str, ...] = nav.DEFAULT_TABS
+    theme: str = 'auto'
+
+
+THEMES = ('auto', 'light', 'dark')
 
 
 def user_view(user: User, prefs: UserSettings | None = None) -> UserView:
+    theme = prefs.theme if prefs is not None and prefs.theme in THEMES else 'auto'
     return UserView(
         user.id,
         user.username,
         user.display_name,
         user.is_admin,
         nav.stored(prefs.tabs) if prefs is not None else nav.DEFAULT_TABS,
+        theme,
     )
 
 

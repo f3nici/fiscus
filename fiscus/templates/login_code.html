@@ -1,0 +1,30 @@
+{% extends "auth_base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block auth %}
+  <div class="card">
+    <h1>Enter your code</h1>
+    {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+    <form method="post" action="/auth/code" hx-boost="false">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="handle" value="{{ handle }}">
+      <div class="field">
+        <label class="label" for="code">6-digit code from your authenticator app</label>
+        <input class="input code-input" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" required {{ '' if recovery else 'autofocus' }}>
+      </div>
+      <button class="btn btn-primary w-full" type="submit">Sign in</button>
+    </form>
+    <details class="mt"{% if recovery %} open{% endif %}>
+      <summary class="text-sm">Use a recovery code</summary>
+      <form class="mt-sm" method="post" action="/auth/code" hx-boost="false">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="handle" value="{{ handle }}">
+        <div class="field">
+          <label class="label" for="recovery_code">Recovery code</label>
+          <input class="input mono" id="recovery_code" name="recovery_code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64" required {{ 'autofocus' if recovery else '' }}>
+        </div>
+        <button class="btn w-full" type="submit">Sign in</button>
+      </form>
+    </details>
+  </div>
+  <p class="muted text-sm center mt"><a href="/login">Start again</a></p>
+{% endblock %}

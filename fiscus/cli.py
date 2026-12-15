@@ -1,6 +1,7 @@
 """Command line for the operator. Run inside the container.
 
     python -m fiscus.cli recovery-link <username>   break-glass: a recovery link
+    python -m fiscus.cli reset-password <username>  break-glass: a new password
     python -m fiscus.cli sign-out <username>        end every session (a lost device)
     python -m fiscus.cli bootstrap                  print a fresh bootstrap link
     python -m fiscus.cli backup                     write a backup now
@@ -14,6 +15,8 @@ Every command that changes something writes to the audit log.
 from __future__ import annotations
 
 import argparse
+import getpass
+import secrets
 import sys
 from pathlib import Path
 
@@ -24,6 +27,7 @@ from fiscus.clock import Clock
 from fiscus.config import load_settings
 from fiscus.db import make_engine, make_sessionmaker, run_migrations
 from fiscus.models import User
+from fiscus.security import passwords
 from fiscus.services import audit, auth, backup, versioning
 
 
@@ -32,6 +36,14 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest='cmd', required=True)
     rec = sub.add_parser('recovery-link', help='issue a one-time recovery link for a user')
     rec.add_argument('username')
+    pw = sub.add_parser(
+        'reset-password', help='set a new password for a user, signing them out everywhere'
+    )
+    pw.add_argument('username')
+    pw.add_argument(
+        '--generate', action='store_true', help='make a random password and print it, not ask'
+    )
+    pw.add_argument('--no-code', action='store_true', help='also turn off their authenticator code')
     out = sub.add_parser('sign-out', help='end every session of a user, for a lost device')
     out.add_argument('username')
     sub.add_parser('bootstrap', help='print a bootstrap link (only while there are no users)')
@@ -88,7 +100,9 @@ def main(argv: list[str] | None = None) -> int:
                     if on
                 )
                 print(
-                    f'{u.username:<20} {u.display_name:<30} {len(u.credentials)} passkeys  {flags}'
+                    f'{u.username:<20} {u.display_name:<30} {len(u.credentials)} passkeys'
+                    f'{"  password" if u.password_hash else ""}{"  code" if u.totp_on else ""}'
+                    f'  {flags}'
                 )
             return 0
         if args.cmd == 'bootstrap':
@@ -101,7 +115,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.cmd == 'remove-user':
             return _remove_user(db, clock, args.username, confirmed=args.yes)
-        if args.cmd in ('recovery-link', 'sign-out'):
+        if args.cmd in ('recovery-link', 'sign-out', 'reset-password'):
             user = db.execute(
                 select(User).where(User.username == args.username.strip().lower())
             ).scalar_one_or_none()
@@ -115,6 +129,9 @@ def main(argv: list[str] | None = None) -> int:
             db.commit()
             print(f'Signed {user.username} out of {ended} session{"" if ended == 1 else "s"}.')
             return 0
+        if args.cmd == 'reset-password':
+            assert user is not None
+            return _reset_password(db, clock, user, generate=args.generate, no_code=args.no_code)
         if args.cmd == 'recovery-link':
             assert user is not None
             if not user.is_active:
@@ -129,6 +146,43 @@ def main(argv: list[str] | None = None) -> int:
             print(link.url)
             return 0
     return 2
+
+
+def _reset_password(db: Session, clock: Clock, user: User, *, generate: bool, no_code: bool) -> int:
+    """Break-glass, like recovery-link, for someone who signs in with a password
+    (D94). Asks for the new one twice, or makes one with --generate (for a
+    shell with no terminal). Every session ends, as the old password may be
+    known to someone else."""
+    if generate:
+        new = secrets.token_urlsafe(15)
+    else:
+        try:
+            new = passwords.check_new(
+                getpass.getpass(f'New password for {user.username}: '),
+                getpass.getpass('Again: '),
+            )
+        except passwords.PasswordError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+    if not user.is_active:
+        user.is_active = True
+        audit.record(db, clock, 'user.enabled', subject_id=user.id, via='cli')
+    auth.set_password(db, user, new)
+    if no_code and user.totp_on:
+        auth.disable_totp(user)
+        audit.record(db, clock, 'totp.disabled', subject_id=user.id, via='cli')
+    ended = auth.end_sessions(db, user)
+    audit.record(db, clock, 'cli.reset_password', subject_id=user.id, sessions_ended=ended)
+    db.commit()
+    if generate:
+        print(f'New password for {user.username}: {new}')
+        print('Change it in Settings once signed in.')
+    else:
+        print(f'Password set for {user.username}.')
+    if user.totp_on:
+        print('Their authenticator code is still asked for; --no-code turns it off.')
+    print(f'Signed out of {ended} session{"" if ended == 1 else "s"}.')
+    return 0
 
 
 def _remove_user(db: Session, clock: Clock, username: str, *, confirmed: bool) -> int:

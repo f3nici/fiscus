@@ -2,7 +2,13 @@
 
     PYTHONPATH=. python scripts/screenshots.py
 
-Writes docs/screenshots/*.png. Everything in them is made up. The data goes in
+Writes docs/screenshots/*.png. Everything in them is made up.
+
+    PYTHONPATH=. python scripts/screenshots.py --review screenshots
+
+writes the review set instead, as the Screenshots workflow does: the sign-in
+page and the main screens, each in light and dark on desktop and phone, named
+<screen>-<light|dark>-<desktop|phone>.png. The theme stays on Auto. The data goes in
 through the app's own forms, on a fixed clock, so the figures are what a real
 person would see and the shots come out the same each run. Run by hand when a
 screen changes.
@@ -12,6 +18,7 @@ from __future__ import annotations
 
 import os
 import socket
+import sys
 import tempfile
 import threading
 import time
@@ -51,6 +58,15 @@ SHOTS = [
     ('loan.png', '/loans', PHONE, '', 'dark'),
     ('pay.png', '/pay', PHONE, '', 'dark'),
     ('tax.png', '/tax', PHONE, '', 'dark'),
+]
+# The review set: (name, path); None for the path is the sign-in page.
+REVIEW = [
+    ('login', None),
+    ('dashboard', '/'),
+    ('budget', '/budget'),
+    ('forecast', '/forecast'),
+    ('buckets', '/buckets'),
+    ('settings', '/settings'),
 ]
 # Balances as typed in from the banking app, so the offset has a history.
 BALANCES = [
@@ -272,8 +288,27 @@ def seed(app: Any, clock: Clock, base: str) -> str:
     return token
 
 
+def shots(out: Path | None) -> list[tuple[str, str | None, dict[str, int], str, str]]:
+    """The README set, or the review set when `out` is given."""
+    if out is None:
+        return [(str(OUT / name), *rest) for name, *rest in SHOTS]  # type: ignore[misc]
+    found = []
+    for scheme in ('light', 'dark'):
+        for device, viewport in (('desktop', DESKTOP), ('phone', PHONE)):
+            for name, path in REVIEW:
+                found.append(
+                    (str(out / f'{name}-{scheme}-{device}.png'), path, viewport, '', scheme)
+                )
+    return found
+
+
 def main() -> None:
-    OUT.mkdir(parents=True, exist_ok=True)
+    out = None
+    if len(sys.argv) == 3 and sys.argv[1] == '--review':
+        out = Path(sys.argv[2])
+    elif len(sys.argv) != 1:
+        raise SystemExit('usage: screenshots.py [--review DIR]')
+    (out or OUT).mkdir(parents=True, exist_ok=True)
     port = free_port()
     base = f'http://localhost:{port}'
     data = Path(tempfile.mkdtemp(prefix='fiscus-demo-'))
@@ -297,7 +332,7 @@ def main() -> None:
     errors: list[str] = []
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=exe) if exe else p.chromium.launch()
-        for name, path, viewport, top, scheme in SHOTS:
+        for file, path, viewport, top, scheme in shots(out):
             phone = viewport is PHONE
             context = browser.new_context(
                 viewport=viewport,
@@ -305,17 +340,21 @@ def main() -> None:
                 is_mobile=phone,
                 has_touch=phone,
                 color_scheme=scheme,  # type: ignore[arg-type]
+                reduced_motion='reduce',
             )
-            context.add_cookies([{'name': settings.session_cookie, 'value': token, 'url': base}])
+            if path is not None:
+                context.add_cookies(
+                    [{'name': settings.session_cookie, 'value': token, 'url': base}]
+                )
             page = context.new_page()
             page.on('pageerror', lambda e: errors.append(str(e)))
-            page.goto(base + path)
+            page.goto(base + (path or '/login'))
             page.wait_for_load_state('networkidle')
             if top:
                 page.locator(top).evaluate('el => window.scrollTo(0, el.offsetTop - 16)')
             page.wait_for_timeout(400)  # the forecast chart draws after load
-            page.screenshot(path=str(OUT / name))
-            print(f'wrote docs/screenshots/{name}')
+            page.screenshot(path=file)
+            print(f'wrote {file}')
             context.close()
         browser.close()
     server.should_exit = True

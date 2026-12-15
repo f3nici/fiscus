@@ -7,6 +7,19 @@ the `VERSION` file. Releases up to 1.9.0 are listed on the
 
 ## [Unreleased]
 
+### Added
+
+- Auto, Light or Dark in Settings, kept for you on every device. Auto follows
+  the device, as before.
+- An optional password beside passkeys, with an optional authenticator app
+  code (and ten recovery codes) after it. Nobody has a password until they set
+  one in Settings, so passkeys alone work as before.
+- `python -m fiscus.cli reset-password <username>` sets a new password from
+  the server.
+- Screenshots of the sign-in page and the main screens, light and dark, phone
+  and desktop, made by CI on every pull request
+  (`scripts/screenshots.py --review`).
+
 ### Changed
 
 - The image is published to GitHub's registry, `ghcr.io/f3nici/fiscus`, for

@@ -123,8 +123,9 @@ docker compose exec fiscus python -m fiscus.cli bootstrap
 ## Passkeys and recovery
 
 Fiscus is kept by one person (D52): the account made with the bootstrap link
-is the only one, and its admin. There is no users page and no password
-sign-in; passkeys are the way in.
+is the only one, and its admin. There is no users page. Passkeys are the
+quickest way in; a password, and an authenticator code after it, are optional
+(D94).
 
 **Add another device**: Settings, Passkeys, "Add a passkey on this device",
 on the device you are signed in on. Name each one (phone, laptop, security
@@ -144,6 +145,25 @@ using. From the server, this ends every one:
 
 ```bash
 docker compose exec fiscus python -m fiscus.cli sign-out <username>
+```
+
+**A password** (optional): Settings, Password. Confirm it is you with a
+passkey first, then set one of ten characters or more. The sign-in page then
+takes your username and password where no passkey is to hand. Changing or
+removing it signs out every other device.
+
+**An authenticator code** (optional, after the password): Settings,
+Authenticator code, "Set up an authenticator". Add the key to an app such as
+Google Authenticator or 1Password, type the 6-digit code it shows, and save
+the ten recovery codes it shows once; each gets you in once without the app.
+A passkey never asks for the code.
+
+**Forgot your password**: set a new one on the server (it asks twice, or
+`--generate` prints one; `--no-code` also turns the authenticator code off).
+Every device is signed out.
+
+```bash
+docker compose exec fiscus python -m fiscus.cli reset-password <username>
 ```
 
 **Lost every passkey**: get a recovery link on the server, open it on your

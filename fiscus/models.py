@@ -56,6 +56,20 @@ class User(Base):
     user_handle: Mapped[bytes] = mapped_column(LargeBinary(64), unique=True)
     data_version: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime)
+    # Optional sign-in beside passkeys (D94). None: no password, as before.
+    password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # The authenticator app's secret (base32). Asked after a password only
+    # once totp_enabled_at is set; a secret without it is a setup under way.
+    totp_secret: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    totp_enabled_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # The last step a code was used for, so no code works twice.
+    totp_last_step: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # SHA-256 of each recovery code not used yet, as a JSON list.
+    totp_recovery: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+
+    @property
+    def totp_on(self) -> bool:
+        return self.totp_enabled_at is not None and bool(self.totp_secret)
 
     credentials: Mapped[list[WebAuthnCredential]] = relationship(
         back_populates='user', cascade='all, delete-orphan'
@@ -190,6 +204,8 @@ class UserSettings(Base, Owned):
     chart_lines: Mapped[str] = mapped_column(Text, default='{}')
     # The bottom tabs, a JSON list of screen keys; empty is the default (D67).
     tabs: Mapped[str] = mapped_column(Text, default='')
+    # auto (as the device is set), light or dark (STANDARDS.md section 3).
+    theme: Mapped[str] = mapped_column(String(8), default='auto', server_default='auto')
 
 
 # ---------------------------------------------------------------- accounts etc.

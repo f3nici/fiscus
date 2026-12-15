@@ -192,12 +192,12 @@ def test_hide_amounts_without_the_script(env: Env) -> None:
     """The switch posts when the page's script has not run (D80): the cookie
     is set for the device and every page comes hidden until it is pressed again."""
     a = env.login(env.user('alex'))
-    assert '<html lang="en-AU">' in a.get('/').text
+    assert 'class="hide-amounts"' not in a.get('/').text
     resp = a.post('/amounts', data={'back': '/budget?month=2026-09'})
     assert resp.status_code == 303 and resp.headers['location'] == '/budget?month=2026-09'
     assert a.cookies.get('__Host-fiscus-hide-amounts') == '1'
     page = a.get('/bills').text
-    assert '<html lang="en-AU" class="hide-amounts">' in page
+    assert '<html lang="en-AU" class="hide-amounts"' in page
     assert 'aria-pressed="true"' in page
     # Never sent off the site.
     resp = a.post('/amounts', data={'back': '//elsewhere.example/'})

@@ -6,7 +6,7 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
-from sqlalchemy import inspect, select, text
+from sqlalchemy import select, text
 from sqlalchemy.exc import DatabaseError
 
 from fiscus.models import AuditLog, User, WebAuthnCredential
@@ -371,22 +371,22 @@ def test_cannot_touch_another_users_passkey(env: Env, authenticator: SoftAuthent
 # ------------------------------------------------------------------ password
 
 
-def test_there_is_no_password_sign_in(env: Env) -> None:
-    """Passkeys are the only way in; a lost one is a recovery link (D52). The
-    password columns are gone from users too (0026)."""
+def test_nobody_has_a_password_until_they_set_one(env: Env) -> None:
+    """Passkeys stay the way in. A password is optional beside them (D94,
+    superseding the password half of D52), so a person who never set one
+    cannot be signed in with any, and Settings offers to set one."""
     sam = env.user('sam')
     with env.db() as db:
-        cols = {c['name'] for c in inspect(db.get_bind()).get_columns('users')}
-    assert not {'password_enabled', 'password_hash'} & cols
+        assert db.get(User, sam.id).password_hash is None  # type: ignore[union-attr]
     client = env.client()
     login = client.get('/login').text
-    assert 'type="password"' not in login and 'recovery-link' in login
+    assert login.index('Sign in with a passkey') < login.index('type="password"')
+    assert 'recovery-link' in login
     resp = client.post('/auth/password', data={'username': 'sam', 'password': 'x' * 12})
-    assert resp.status_code in (404, 405)
-    signed_in = env.login(sam)
-    assert 'Password sign-in' not in signed_in.get('/settings').text
-    for path in ('/settings/password', '/settings/password/clear'):
-        assert signed_in.post(path, data={'password': 'x' * 12}).status_code in (404, 405)
+    assert resp.status_code == 400
+    assert f'{env.ctx.settings.session_cookie}=' not in resp.headers.get('set-cookie', '')
+    settings = env.login(sam).get('/settings').text
+    assert 'None, passkeys only' in settings and 'Set password' in settings
 
 
 # ------------------------------------------------------- csrf, limits, audit

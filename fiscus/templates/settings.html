@@ -5,7 +5,7 @@
   <div class="page-head">
     <div>
       <h1>Settings</h1>
-      <span class="sub">Signed in as {{ user.display_name }} · {{ creds | length }} passkey{{ '' if creds | length == 1 else 's' }}</span>
+      <span class="sub">Signed in as {{ user.display_name }} · {{ creds | length }} passkey{{ '' if creds | length == 1 else 's' }}{{ ' · password' if has_password }}{{ ' · authenticator code' if code_on }}</span>
     </div>
   </div>
   {% if recovered %}
@@ -16,7 +16,7 @@
   <div class="settings">
     <section>
       <div class="about">
-        <h2>{% call titled('Passkeys', 'passkeys', 'About passkeys') %}How you sign in: one passkey for each phone or computer. There is no password.{% endcall %}</h2>
+        <h2>{% call titled('Passkeys', 'passkeys', 'About passkeys') %}The quickest way to sign in: one passkey for each phone or computer. A password is optional, below.{% endcall %}</h2>
       </div>
     <div class="card" id="passkeys">
       <ul class="list">
@@ -41,7 +41,7 @@
               {% elif creds | length > 1 %}
                 <p class="text-xs muted mt-sm">Confirm it is you below to revoke it.</p>
               {% else %}
-                <p class="text-xs muted mt-sm">Your only way to sign in, so it cannot be revoked.</p>
+                <p class="text-xs muted mt-sm">Your only passkey, so it cannot be revoked.</p>
               {% endif %}
             </details>
           </li>
@@ -62,6 +62,83 @@
           <div data-passkey-status class="hidden"></div>
           <button class="btn btn-primary" type="button" data-passkey-go {{ 'disabled' if not passkeys_allowed }}>Confirm it is you</button>
         </div>
+      {% endif %}
+    </div>
+    </section>
+
+    <section>
+      <div class="about">
+        <h2>{% call titled('Password', 'password-help', 'About passwords') %}Optional. Sign in with your username and password where a passkey is not to hand. Setting or changing it signs out every other device. Lost it? On the server, <code>python -m fiscus.cli reset-password {{ user.username }}</code> sets a new one.{% endcall %}</h2>
+        <p class="now">{{ 'Set' if has_password else 'None, passkeys only' }}</p>
+      </div>
+    <div class="card" id="password">
+      {% if password_error %}<div class="alert alert-error" role="alert">{{ password_error }}</div>{% endif %}
+      {% if confirmed %}
+        <form method="post" action="/settings/password">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="text" name="username" value="{{ user.username }}" autocomplete="username" hidden>
+          <div class="form-grid">
+            <div class="field"><label class="label" for="new-password">{{ 'New password' if has_password else 'Password' }}</label><input class="input" id="new-password" name="password" type="password" autocomplete="new-password" minlength="10" maxlength="256" required></div>
+            <div class="field"><label class="label" for="new-password-again">Again</label><input class="input" id="new-password-again" name="again" type="password" autocomplete="new-password" minlength="10" maxlength="256" required></div>
+          </div>
+          <button class="btn btn-primary" type="submit">{{ 'Change password' if has_password else 'Set password' }}</button>
+        </form>
+        {% if has_password %}
+          <form class="mt" method="post" action="/settings/password/remove" data-confirm="Remove your password? You will sign in with a passkey only.">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="btn btn-danger" type="submit">Remove password</button>
+          </form>
+        {% endif %}
+      {% else %}
+        <p class="muted">Confirm it is you under Passkeys first, then {{ 'change or remove' if has_password else 'set' }} it here.</p>
+      {% endif %}
+    </div>
+    </section>
+
+    <section>
+      <div class="about">
+        <h2>{% call titled('Authenticator code', 'code-help', 'About authenticator codes') %}A 6-digit code from an app such as Google Authenticator, 1Password or Microsoft Authenticator, asked after your password. A passkey does not need it. Recovery codes get you in without the app, once each.{% endcall %}</h2>
+        <p class="now">{% if code_on %}On · {{ recovery_left }} recovery code{{ '' if recovery_left == 1 else 's' }} left{% elif code_pending %}Being set up{% else %}Off{% endif %}</p>
+      </div>
+    <div class="card" id="code">
+      {% if recovery_codes %}
+        <div class="alert alert-ok">Save these recovery codes somewhere safe now. Each works once, and they are not shown again.</div>
+        <ul class="recovery-codes mono">{% for rc in recovery_codes %}<li>{{ rc }}</li>{% endfor %}</ul>
+      {% endif %}
+      {% if code_error %}<div class="alert alert-error" role="alert">{{ code_error }}</div>{% endif %}
+      {% if not confirmed %}
+        <p class="muted">Confirm it is you under Passkeys first, then {{ 'change it' if code_on else 'set it up' }} here.</p>
+      {% elif code_on %}
+        {% if not has_password %}<p class="muted text-sm">You have no password, so it is not asked for until you set one.</p>{% endif %}
+        <div class="row">
+          <form method="post" action="/settings/code/recovery" data-confirm="Make new recovery codes? The old ones stop working.">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="btn" type="submit">New recovery codes</button>
+          </form>
+          <form method="post" action="/settings/code/disable" data-confirm="Turn the authenticator code off? Your password alone will sign you in.">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="btn btn-danger" type="submit">Turn off</button>
+          </form>
+        </div>
+      {% elif code_pending %}
+        <p>Add Fiscus to your authenticator app with this key, or <a href="{{ code_uri }}">open it in the app</a> on this device.</p>
+        <code class="setup-key">{{ code_key }}</code>
+        <form class="mt" method="post" action="/settings/code/enable">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="field"><label class="label" for="setup-code">The 6-digit code it shows</label><input class="input code-input" id="setup-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></div>
+          <div class="row">
+            <button class="btn btn-primary" type="submit">Turn on</button>
+          </div>
+        </form>
+        <form class="mt-sm" method="post" action="/settings/code/disable">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn btn-sm" type="submit">Cancel</button>
+        </form>
+      {% else %}
+        <form method="post" action="/settings/code/start">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn" type="submit">Set up an authenticator</button>
+        </form>
       {% endif %}
     </div>
     </section>
@@ -147,6 +224,22 @@
           </form>
         {% endif %}
       </div>
+    </div>
+    </section>
+
+    <section>
+      <div class="about">
+        <h2>{% call titled('Appearance', 'appearance-help', 'About appearance') %}Auto follows this device's light or dark setting. Light or Dark stays the same on every device you sign in on.{% endcall %}</h2>
+      </div>
+    <div class="card" id="appearance">
+      <form method="post" action="/settings/theme" data-theme-choice>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="segmented" role="group" aria-label="Theme">
+          {% for value, label in [('auto', 'Auto'), ('light', 'Light'), ('dark', 'Dark')] %}
+            <button type="submit" name="theme" value="{{ value }}" aria-pressed="{{ 'true' if prefs.theme == value else 'false' }}">{{ label }}</button>
+          {% endfor %}
+        </div>
+      </form>
     </div>
     </section>
 

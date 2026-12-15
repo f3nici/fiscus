@@ -102,12 +102,12 @@ ntfy server) for bills due soon, overdue bills, low balances and paydays
 missing a payslip.
 
 **🔒 Private by design.** Passkey sign-in (Face ID, a fingerprint, Windows
-Hello or a security key) and no passwords. No bank feeds, telemetry, CDN or
+Hello or a security key), with an optional password and authenticator code. No bank feeds, telemetry, CDN or
 outside calls, except ntfy if you turn it on. One tap blurs every amount when
 someone is looking over your shoulder.
 
 **📱 Made for your phone.** Install it to your home screen. Choose your own
-bottom tabs, light or dark as your phone is set, and forms that slide up from
+bottom tabs, Auto, Light or Dark, and forms that slide up from
 the bottom.
 
 Forecast and tax figures are estimates from your own data, labelled as such,
@@ -211,6 +211,12 @@ Lost every passkey? This prints a one-time recovery link:
 
 ```bash
 docker compose exec fiscus python -m fiscus.cli recovery-link <username>
+```
+
+Forgot your password? This sets a new one and signs you out everywhere:
+
+```bash
+docker compose exec fiscus python -m fiscus.cli reset-password <username>
 ```
 
 ## Development
