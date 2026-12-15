@@ -14,6 +14,9 @@ RUN python -m venv /venv \
 
 FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 ARG BUILD_HASH=local
+LABEL org.opencontainers.image.title="Fiscus" \
+      org.opencontainers.image.source="https://github.com/f3nici/fiscus" \
+      org.opencontainers.image.licenses="PolyForm-Noncommercial-1.0.0"
 ENV PATH=/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

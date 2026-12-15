@@ -14,7 +14,8 @@ out.
 
 ## Supported versions
 
-Only the newest release (`latest` on Docker Hub) gets fixes. `beta` is the
+Only the newest release (`latest` on `ghcr.io/f3nici/fiscus`, mirrored to
+Docker Hub) gets fixes. `beta` is the
 newest change merged to `main` and is not a release.
 
 ## Scope

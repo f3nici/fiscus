@@ -58,6 +58,9 @@ steps are in `docs/10-decisions.md` §3.
 
 ## Read before building
 
+0. `STANDARDS.md`: the build standard shared with Fenici's other apps (look,
+   theme, sign-in, CI, containers, licence). It wins over doc 10 for what it
+   covers.
 1. `docs/01-product.md`: what it does
 2. `docs/02-architecture.md`: stack, layout and why
 3. `docs/03-data-model.md`: schema
@@ -140,10 +143,12 @@ doc 10 wins.
 - Never commit to main. Branch per change with a descriptive name.
 - Tests with the feature, not after.
 - Commit, push, open a PR, then watch CI until it is green.
-- A merge to main is pushed as the `beta` image. A release changes `VERSION`
-  (the only place the version is set); once that merge is green, Auto release
-  publishes the GitHub release and the image as that version and `latest`
-  (D65, D92).
+- A merge to main is pushed as the `beta` image to `ghcr.io/f3nici/fiscus`
+  (Docker Hub mirrored when its secrets exist); other branches push nothing.
+  A release changes `VERSION` (the only place the version is set) and adds its
+  `CHANGELOG.md` section; once that merge is green, Auto release publishes the
+  GitHub release and the image as that version and `latest` (D65, D92, D93).
+- Every change adds a line under `## [Unreleased]` in `CHANGELOG.md`.
 - Verify web changes in a real browser (Playwright, Chromium) and read the
   console before calling it done. `tests/test_browser.py` is the pattern.
 - Verify container changes by running the built image (`scripts/smoke.sh`),

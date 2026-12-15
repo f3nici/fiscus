@@ -1,18 +1,25 @@
 # Workflow actions and the base image are pinned to digests, which do not
-# move with fixes. This proposes the new ones each month. Python packages are
-# checked by pip-audit in CI instead: their lock is made by uv from
-# pyproject.toml, which Dependabot would not keep in step.
+# move with fixes. This proposes the new ones each week, one pull request per
+# ecosystem. Python packages are checked by pip-audit in CI instead: their
+# lock is made by uv from pyproject.toml with hashes, which Dependabot would
+# not keep in step (docs/10-decisions.md, D93).
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: monthly
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
   - package-ecosystem: docker
     directory: /
     schedule:
-      interval: monthly
+      interval: weekly
+    groups:
+      docker:
+        patterns: ['*']
     ignore:
-      # A new Python is a change of its own, not a monthly bump.
+      # A new Python is a change of its own, not a weekly bump.
       - dependency-name: python
         update-types: ['version-update:semver-major', 'version-update:semver-minor']

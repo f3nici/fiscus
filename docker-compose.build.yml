@@ -5,4 +5,4 @@ services:
       context: .
       args:
         BUILD_HASH: ${BUILD_HASH:-local}
-    image: ${IMAGE_PREFIX:-docker.io/f3nici/fiscus}:${TAG:-local}
+    image: ${IMAGE_PREFIX:-ghcr.io/f3nici/fiscus}:${TAG:-local}

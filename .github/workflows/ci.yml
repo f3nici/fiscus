@@ -1,5 +1,10 @@
 name: CI
 
+# Checks, then the image: built, smoke tested and scanned on every push and
+# pull request. Only a green push to main publishes, as `beta` and
+# `beta-<short sha>` (STANDARDS.md section 5). Other branches and pull
+# requests push nothing. `latest` and versions are Release's.
+
 on:
   push:
     branches: ['**']
@@ -14,7 +19,10 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  REGISTRY_IMAGE: docker.io/${{ secrets.DOCKERHUB_USERNAME }}/fiscus
+  # GitHub's registry is the main one and needs no secrets. Docker Hub is a
+  # mirror, pushed only when its secrets exist.
+  IMAGE: ghcr.io/${{ github.repository }}
+  MIRROR: docker.io/${{ secrets.DOCKERHUB_USERNAME }}/fiscus
 
 jobs:
   # Shared with the Release workflow, so a release cannot be published against
@@ -24,9 +32,12 @@ jobs:
     uses: ./.github/workflows/checks.yml
 
   image:
-    name: Build, smoke test and push the image
+    name: Build, smoke test, scan and push the image
     runs-on: ubuntu-latest
     needs: check
+    permissions:
+      contents: read
+      packages: write
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -35,18 +46,11 @@ jobs:
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      # Forks and fresh clones have no Docker Hub credentials. They still build
-      # and smoke test the image; only the push is skipped.
-      - name: Docker Hub credentials present?
-        id: creds
-        env:
-          USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-        run: echo "present=$([ -n "$USERNAME" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-
       - name: Build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
+          platforms: linux/amd64
           load: true
           tags: fiscus:ci
           build-args: BUILD_HASH=${{ github.sha }}
@@ -56,38 +60,81 @@ jobs:
       - name: Smoke test the built image
         run: scripts/smoke.sh fiscus:ci
 
+      # Lists every high and critical vulnerability in the log, and fails only
+      # on a critical one that already has a fix to pick up.
+      - name: Scan the image for known vulnerabilities
+        run: |
+          trivy() {
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "$HOME/.cache/trivy:/root/.cache/trivy" \
+              aquasec/trivy:0.77.0 image --scanners vuln --no-progress "$@"
+          }
+          trivy --severity HIGH,CRITICAL fiscus:ci
+          trivy --severity CRITICAL --ignore-unfixed --exit-code 1 --quiet fiscus:ci
+
+      - name: Publish?
+        id: publish
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          DEFAULT: refs/heads/${{ github.event.repository.default_branch }}
+          MIRROR_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+        run: |
+          main=false mirror=false
+          if [ "$EVENT" = push ] && [ "$REF" = "$DEFAULT" ]; then
+            main=true
+            [ -n "$MIRROR_USER" ] && mirror=true
+          fi
+          echo "main=$main" >> "$GITHUB_OUTPUT"
+          echo "mirror=$mirror" >> "$GITHUB_OUTPUT"
+
+      - name: Set up QEMU for arm64
+        if: steps.publish.outputs.main == 'true'
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - name: Log in to GitHub's registry
+        if: steps.publish.outputs.main == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Log in to Docker Hub
-        if: steps.creds.outputs.present == 'true' && github.event_name != 'pull_request'
+        if: steps.publish.outputs.mirror == 'true'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      # main is `beta` and `beta-<short sha>`, other branches their own name. `latest` is moved only
-      # by the Release workflow, so it is always a release.
+      # main is `beta`, `beta-<short sha>` and `sha-<commit>`. `latest` is
+      # moved only by the Release workflow, so it is always a release.
       - name: Tags
-        if: steps.creds.outputs.present == 'true' && github.event_name != 'pull_request'
+        if: steps.publish.outputs.main == 'true'
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        env:
+          DOCKER_METADATA_SHORT_SHA_LENGTH: 7
         with:
-          images: ${{ env.REGISTRY_IMAGE }}
+          images: |
+            ${{ env.IMAGE }}
+            name=${{ env.MIRROR }},enable=${{ steps.publish.outputs.mirror == 'true' }}
           flavor: latest=false
           tags: |
+            type=raw,value=beta
+            type=sha,prefix=beta-,format=short
             type=sha,format=long
-            type=ref,event=branch,enable=${{ github.ref_name != github.event.repository.default_branch }}
-            type=raw,value=beta,enable={{is_default_branch}}
-            type=sha,prefix=beta-,format=short,enable={{is_default_branch}}
           labels: org.opencontainers.image.licenses=PolyForm-Noncommercial-1.0.0
 
       - name: Push
-        if: steps.creds.outputs.present == 'true' && github.event_name != 'pull_request'
+        if: steps.publish.outputs.main == 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          # Always push branch builds too: a change is verified by pulling and
-          # running the published image, not by trusting a green tick.
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: BUILD_HASH=${{ github.sha }}
           cache-from: type=gha
+          cache-to: type=gha,mode=max
