@@ -1,7 +1,7 @@
 /*
  * Fiscus app shell: service worker registration and the update prompt, the
- * offline banner, flash messages, moving between screens and the menu, and
- * the event sheet the calendar opens.
+ * offline banner, flash messages, moving between screens and the menu, the
+ * event sheet the calendar opens, and the Auto, Light, Dark setting.
  */
 (function () {
   'use strict';
@@ -728,6 +728,18 @@
       apply();
     });
   }
+
+  // ---------------------------------------------------------------- theme
+  // Settings' Auto, Light, Dark: shown at once, then saved by its form for
+  // this person on every device (theme.js applies it before paint).
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest && e.target.closest('[data-theme-choice] button[name="theme"]');
+    if (!btn || !window.fiscusTheme) return;
+    window.fiscusTheme.set(btn.value);
+    btn.closest('[data-theme-choice]').querySelectorAll('button[name="theme"]').forEach((b) => {
+      b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+    });
+  });
 
   function init(root) {
     wrapAmounts(root);

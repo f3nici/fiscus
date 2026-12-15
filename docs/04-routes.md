@@ -8,8 +8,10 @@ field `csrf_token` or header `X-CSRF-Token`) and a same-origin `Origin` or
 
 | Method | Path | |
 | --- | --- | --- |
-| GET | /login | Sign-in page (passkey, usernameless or username-first) |
+| GET | /login | Sign-in page (a passkey first, then username and password) |
 | POST | /auth/passkey/options, /auth/passkey/verify | WebAuthn sign-in (JSON) |
+| POST | /auth/password | Password sign-in; with the authenticator code on, answers its second step (D94) |
+| POST | /auth/code | The authenticator code, or a recovery code, for that step |
 | GET | /setup/{token} | Setup link page |
 | POST | /setup/{token}/options, /setup/{token}/verify | First passkey from a link (JSON) |
 | GET | /healthz, /readyz | Liveness; readiness (database, migrations, writable /data) |
@@ -33,5 +35,5 @@ Rate limited: everything under `/auth/` and `/setup/`, by IP and by username.
 | Bill import | `/bills/import`, `POST /bills/import`, `/bills/template.csv`, `/bills/template.json`, `/bills/import/{file}`, `POST .../apply`; `/housing` redirects to `/bills` |
 | Buckets | `/buckets`, `POST /buckets`, `/buckets/{id}`, `POST /buckets/{id}`, `/move`, `/moves/{move}/delete`, `/done`, `/delete`; `/goals` and anything under it answer 308 to the same path under `/buckets` (D86) |
 | Tax | `/tax`, `/tax?payment={id}` (a BAS payment's form), `POST /tax/deductions`, `POST /tax/payments[/{id}]`, `/tax/payments/{id}/delete` (D75) |
-| Settings | `/settings`, `POST /settings/passkeys/options`, `/verify`, `/{id}/rename`, `/{id}/revoke`, `POST /settings/forecast`, `POST /settings/ntfy`, `/ntfy/test`, `/ntfy/clear-token`; the admin's `POST /settings/backups/run`, `/backups/download` (404 for anyone else) |
+| Settings | `/settings`, `POST /settings/passkeys/options`, `/verify`, `/{id}/rename`, `/{id}/revoke`, `POST /settings/password`, `/password/remove`, `/code/start`, `/code/enable`, `/code/recovery`, `/code/disable`, `POST /settings/theme`, `POST /settings/forecast`, `POST /settings/ntfy`, `/ntfy/test`, `/ntfy/clear-token`; the admin's `POST /settings/backups/run`, `/backups/download` (404 for anyone else) |
 | Sign out | `POST /auth/logout` |

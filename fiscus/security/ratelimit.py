@@ -23,6 +23,8 @@ class Limit:
 DEFAULT_LIMITS = {
     'login_ip': Limit(30, 300),
     'login_user': Limit(10, 300),
+    # Authenticator codes for one person, from anywhere (D94).
+    'code_user': Limit(10, 300),
     'setup_ip': Limit(20, 300),
     'register_ip': Limit(20, 300),
 }

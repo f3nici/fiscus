@@ -21,17 +21,34 @@
   bootstrap link exists only while there are no users and is replaced on each
   restart. Since D52 nothing in the app issues one: bootstrap prints itself,
   and recovery is the CLI.
-- **No password sign-in** (D52): passkeys are the only way in, and `users`
-  has no password columns (migration 0026). That migration rebuilds `users`
+- **Password, optional** (D94, superseding the password half of D52): set in
+  Settings, hashed with scrypt (n = 2^15, r = 8, p = 1, 16-byte salt, the
+  cost stored in the hash and rehashed at sign-in when it rises). Nobody has
+  one until they set it. An unknown name, a person with no password and a
+  wrong password take the same hash work and get the same answer. Sign-in is
+  rate limited by IP and by username, and audited when it fails. A password
+  sign-in is not a passkey for D90. Setting, changing or removing it asks
+  for Confirm it is you, and signs out every other device.
+- **Authenticator code**, optional after a password (TOTP, RFC 6238: SHA-1,
+  six digits, 30 seconds, one step either side, `hmac` only). The step after
+  a right password is an opaque handle stored server-side for five minutes,
+  ended after five wrong codes; codes are also limited per person from
+  anywhere. A step already used is refused, so a code works once. Ten
+  recovery codes of 80 random bits are shown once when it is turned on,
+  stored as SHA-256, each used once. Turning it on takes a right code from
+  the app; any change asks for Confirm it is you.
+- **Migration 0026** rebuilt `users` without the old password columns (D52)
   and refuses to run with foreign keys on, which would cascade the rebuild's
-  drop into every owned table.
+  drop into every owned table. 0042 only adds nullable columns.
 - **Last passkey**: cannot be revoked.
 - **Changing passkeys** asks for one first (D90): adding or revoking one
   needs the session to have proved a passkey in the last ten minutes, at
   sign-in or with Confirm it is you in Settings, so a device left signed in
   is not enough to add a passkey of someone else's.
 - **Break-glass**: `python -m fiscus.cli recovery-link <user>` inside the
-  container, audited. `remove-user` deletes a person and everything they own
+  container, audited; `reset-password <user>` sets a password (asked twice,
+  or `--generate`), signs out everywhere and with `--no-code` turns the
+  authenticator code off, audited. Never an email or an HTTP reset. `remove-user` deletes a person and everything they own
   (database cascades), refuses the last person and the last admin, and is
   audited.
 

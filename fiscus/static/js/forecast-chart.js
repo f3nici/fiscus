@@ -216,7 +216,7 @@
     bind(document);
     if (window.htmx) window.htmx.onLoad((el) => bind(el));
     // The colours come from the page's tokens, which change with the device's
-    // light or dark; draw again in the new ones. Hiding or showing amounts
+    // light or dark, or the choice in Settings; draw again in the new ones. Hiding or showing amounts
     // draws again too, for the figures on the axis.
     const redraw = () => {
       sweep();
@@ -227,6 +227,7 @@
       });
     };
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw);
+    document.addEventListener('fiscus:theme', redraw);
     document.addEventListener('fiscus:amounts', redraw);
   });
 })();

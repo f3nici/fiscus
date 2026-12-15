@@ -1289,3 +1289,60 @@ def test_transactions_rebuilt_for_loan_repayments_keep_their_links(tmp_path: Pat
         assert c.execute(text('SELECT id FROM transactions ORDER BY id')).scalars().all() == [1, 2]
         assert c.execute(text('SELECT transaction_id FROM bill_payments')).scalar_one() == 1
     engine.dispose()
+
+
+def test_password_code_and_theme_columns_are_added_empty(tmp_path: Path) -> None:
+    """0042 (D94) adds the optional password, the authenticator code and the
+    theme without touching anything else: nobody gets a password, everyone is
+    Auto, and a downgrade keeps every row."""
+    url = f'sqlite:///{tmp_path / "fiscus.db"}'
+    cfg = alembic_config(url)
+    command.upgrade(cfg, '0041')
+    engine = create_engine(url)
+    with engine.begin() as c:
+        c.execute(
+            text(
+                'INSERT INTO users (id, username, display_name, is_admin, is_active,'
+                " user_handle, data_version, created_at) VALUES (1, 'alex', 'Alex', 1, 1, :h,"
+                " 4, '2026-01-01')"
+            ),
+            {'h': bytes([1]) * 64},
+        )
+        c.execute(
+            text(
+                'INSERT INTO user_settings (user_id, low_balance_cents, forecast_months,'
+                ' ntfy_enabled, ntfy_url, ntfy_topic, ntfy_token, ntfy_bill_days,'
+                ' ntfy_bills_due, ntfy_overdue, ntfy_low_balance, ntfy_hour,'
+                " budget_start_day) VALUES (1, 0, 6, 0, '', '', '', 3, 1, 1, 1, 8, 15)"
+            )
+        )
+        c.execute(
+            text(
+                'INSERT INTO accounts (id, user_id, name, type, opening_balance_cents,'
+                " is_set_aside, archived, created_at) VALUES (1, 1, 'Everyday', 'transaction',"
+                " 100, 0, 0, '2026-01-01')"
+            )
+        )
+    command.upgrade(cfg, '0042')
+    with engine.connect() as c:
+        row = c.execute(
+            text(
+                'SELECT username, data_version, password_hash, totp_secret, totp_enabled_at,'
+                ' totp_last_step, totp_recovery FROM users'
+            )
+        ).one()
+        assert tuple(row) == ('alex', 4, None, None, None, None, None)
+        assert c.execute(text('SELECT theme, budget_start_day FROM user_settings')).one() == (
+            'auto',
+            15,
+        )
+    command.downgrade(cfg, '0041')
+    cols = {col['name'] for col in inspect(engine).get_columns('users')}
+    assert 'password_hash' not in cols and 'totp_secret' not in cols
+    with engine.connect() as c:
+        assert c.execute(text('SELECT username FROM users')).scalar_one() == 'alex'
+        assert c.execute(text('SELECT count(*) FROM accounts')).scalar_one() == 1
+        assert c.execute(text('SELECT budget_start_day FROM user_settings')).scalar_one() == 15
+        assert c.execute(text('PRAGMA foreign_key_check')).all() == []
+    command.upgrade(cfg, 'head')
+    engine.dispose()

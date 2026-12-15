@@ -1,4 +1,5 @@
-"""Sessions, setup links, bootstrap and the WebAuthn ceremonies."""
+"""Sessions, setup links, bootstrap, the WebAuthn ceremonies, and the optional
+password and authenticator code (D94)."""
 
 from __future__ import annotations
 
@@ -41,6 +42,7 @@ from fiscus.models import (
     User,
     WebAuthnCredential,
 )
+from fiscus.security import passwords, totp
 from fiscus.security.tokens import new_token, token_hash
 from fiscus.services import audit
 from fiscus.services.users import create_user
@@ -57,7 +59,15 @@ class AuthError(Exception):
 
 
 def start_session(
-    db: Session, settings: Settings, clock: Clock, user: User, method: str, ip: str, ua: str
+    db: Session,
+    settings: Settings,
+    clock: Clock,
+    user: User,
+    method: str,
+    ip: str,
+    ua: str,
+    *,
+    verified: bool = True,
 ) -> str:
     token = new_token()
     now = utcnow_naive(clock)
@@ -72,7 +82,8 @@ def start_session(
             method=method,
             ip=ip[:64],
             user_agent=ua[:255],
-            verified_at=now,
+            # A passkey proves it is the person (D90); a password does not.
+            verified_at=now if verified else None,
         )
     )
     audit.record(db, clock, 'login', actor_id=user.id, ip=ip, method=method)
@@ -488,3 +499,103 @@ def complete_setup(
         name=cred.name,
     )
     return user, link
+
+
+# ------------------------------------------------- password and code (D94)
+
+BAD_SIGN_IN = 'That username or password is wrong.'
+WRONG_CODE = 'That code is wrong. Try the newest one.'
+# Wrong codes one password check allows before it has to be done again.
+CODE_TRIES = 5
+
+
+def password_sign_in(db: Session, clock: Clock, username: str, password: str) -> User | None:
+    """The user whose password this is, or None. Unknown names, people with
+    no password and wrong passwords all cost one hash and answer the same."""
+    name = username.strip().lower()
+    user = (
+        db.execute(select(User).where(User.username == name)).scalar_one_or_none() if name else None
+    )
+    stored = user.password_hash if user is not None and user.is_active else None
+    if not passwords.verify(password, stored) or user is None:
+        return None
+    if stored is not None and passwords.needs_rehash(stored):
+        user.password_hash = passwords.hash_password(password)
+    return user
+
+
+def start_code_step(db: Session, clock: Clock, user: User, next_path: str) -> str:
+    """After a right password, a handle for the authenticator code step."""
+    return _store_challenge(
+        db,
+        clock,
+        'code',
+        secrets.token_bytes(32),
+        user_id=user.id,
+        data={'next': next_path, 'tries': 0},
+    )
+
+
+def code_step(db: Session, clock: Clock, handle: str) -> AuthChallenge | None:
+    row = db.execute(
+        select(AuthChallenge).where(AuthChallenge.handle == handle)
+    ).scalar_one_or_none()
+    if row is None or row.purpose != 'code' or row.expires_at <= utcnow_naive(clock):
+        return None
+    return row
+
+
+def check_code(db: Session, clock: Clock, user: User, code: str, *, recovery: bool) -> bool:
+    """An authenticator code, or one recovery code (used up), for `user`."""
+    if not user.totp_on or user.totp_secret is None:
+        return False
+    if recovery:
+        left = totp.use_recovery(code, list(user.totp_recovery or []))
+        if left is None:
+            return False
+        user.totp_recovery = left
+        audit.record(db, clock, 'totp.recovery_used', actor_id=user.id, left=len(left))
+        return True
+    step = totp.match(user.totp_secret, code, clock.now(), user.totp_last_step)
+    if step is None:
+        return False
+    user.totp_last_step = step
+    return True
+
+
+def set_password(db: Session, user: User, password: str) -> None:
+    user.password_hash = passwords.hash_password(password)
+
+
+def begin_totp(user: User) -> str:
+    """A new secret, not asked for until a code from it turns it on."""
+    user.totp_secret = totp.new_secret()
+    user.totp_enabled_at = None
+    user.totp_last_step = None
+    user.totp_recovery = None
+    return user.totp_secret
+
+
+def enable_totp(clock: Clock, user: User, code: str) -> list[str] | None:
+    """Turn the code on with a first right code; the recovery codes, shown once."""
+    if user.totp_secret is None or user.totp_on:
+        return None
+    step = totp.match(user.totp_secret, code, clock.now(), None)
+    if step is None:
+        return None
+    user.totp_enabled_at = utcnow_naive(clock)
+    user.totp_last_step = step
+    return new_recovery(user)
+
+
+def new_recovery(user: User) -> list[str]:
+    codes = totp.new_recovery_codes()
+    user.totp_recovery = [totp.hash_recovery(c) for c in codes]
+    return codes
+
+
+def disable_totp(user: User) -> None:
+    user.totp_secret = None
+    user.totp_enabled_at = None
+    user.totp_last_step = None
+    user.totp_recovery = None

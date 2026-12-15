@@ -1,5 +1,5 @@
-"""Personal settings: passkeys, where you are signed in, forecast preferences,
-ntfy and, for the admin, backups."""
+"""Personal settings: passkeys, password and authenticator code, where you are
+signed in, appearance, forecast preferences, ntfy and, for the admin, backups."""
 
 from __future__ import annotations
 
@@ -17,12 +17,14 @@ from fiscus.clock import utcnow_naive
 from fiscus.models import Account, AuthSession, User, WebAuthnCredential
 from fiscus.money import MoneyError, parse_cents
 from fiscus.routes.auth import _json, limit
+from fiscus.security import passwords, totp
 from fiscus.services import audit, backup, ntfy
 from fiscus.services import auth as svc
 from fiscus.services.access import in_range, owned
 from fiscus.services.users import passkey_count, settings_for
 from fiscus.web import (
     DB,
+    THEMES,
     admin_user,
     client_ip,
     ctx,
@@ -112,6 +114,14 @@ def _page(
             'recovered': request.query_params.get('recovered') == '1',
             'passkeys_allowed': c.settings.passkeys_allowed,
             'confirmed': _confirmed(request),
+            'has_password': user.password_hash is not None,
+            'code_on': user.totp_on,
+            'code_pending': user.totp_secret is not None and not user.totp_on,
+            'code_key': totp.grouped(user.totp_secret or ''),
+            'code_uri': totp.otpauth_uri(user.totp_secret, user.username, c.settings.rp_name)
+            if user.totp_secret
+            else '',
+            'recovery_left': len(user.totp_recovery or []),
             **(extra or {}),
         },
         status_code=status_code,
@@ -475,3 +485,136 @@ def toggle_amounts(
     else:
         resp.delete_cookie(name, path='/', secure=settings.cookie_secure)
     return resp
+
+
+@router.post('/settings/theme')
+def theme_pref(
+    request: Request,
+    theme: str = Form('auto'),
+    user: User = Depends(current_user),
+    db: Session = DB,
+) -> Response:
+    """Auto, Light or Dark, for this person on every device (STANDARDS.md 3)."""
+    prefs = settings_for(db, user)
+    prefs.theme = theme if theme in THEMES else 'auto'
+    return redirect('/settings#appearance', flash='Appearance saved', request=request)
+
+
+# ------------------------------------------- password and authenticator (D94)
+# Every change here asks for a passkey proved in the last ten minutes, as
+# passkey changes do (D90), so a device left signed in is not enough.
+
+
+def _confirm_first(request: Request, anchor: str, what: str) -> Response:
+    return redirect(f'/settings#{anchor}', flash=f'{CONFIRM_FIRST}, then {what}', request=request)
+
+
+@router.post('/settings/password')
+def set_password(
+    request: Request,
+    password: str = Form(''),
+    again: str = Form(''),
+    user: User = Depends(current_user),
+    db: Session = DB,
+) -> Response:
+    if not _confirmed(request):
+        return _confirm_first(request, 'password', 'set a password')
+    try:
+        new = passwords.check_new(password, again)
+    except passwords.PasswordError as exc:
+        return _page(request, db, user, {'password_error': str(exc)}, 400)
+    had = user.password_hash is not None
+    svc.set_password(db, user, new)
+    # Anywhere else signed in with the old one signs in again (D56).
+    ended = svc.end_sessions(db, user, keep=getattr(request.state, 'auth_session', None))
+    c = ctx(request)
+    audit.record(
+        db,
+        c.clock,
+        'password.changed' if had else 'password.set',
+        actor_id=user.id,
+        ip=client_ip(request),
+        sessions_ended=ended,
+    )
+    flash = ('Password changed' if had else 'Password set') + _signed_out(ended)
+    return redirect('/settings#password', flash=flash, request=request)
+
+
+@router.post('/settings/password/remove')
+def remove_password(
+    request: Request, user: User = Depends(current_user), db: Session = DB
+) -> Response:
+    if not _confirmed(request):
+        return _confirm_first(request, 'password', 'remove your password')
+    if user.password_hash is None:
+        return redirect('/settings#password', request=request)
+    user.password_hash = None
+    ended = svc.end_sessions(db, user, keep=getattr(request.state, 'auth_session', None))
+    audit.record(
+        db,
+        ctx(request).clock,
+        'password.removed',
+        actor_id=user.id,
+        ip=client_ip(request),
+        sessions_ended=ended,
+    )
+    return redirect(
+        '/settings#password', flash='Password removed' + _signed_out(ended), request=request
+    )
+
+
+@router.post('/settings/code/start')
+def start_code(request: Request, user: User = Depends(current_user), db: Session = DB) -> Response:
+    if not _confirmed(request):
+        return _confirm_first(request, 'code', 'set up an authenticator')
+    if user.totp_on:
+        return redirect('/settings#code', request=request)
+    svc.begin_totp(user)
+    return redirect('/settings#code', request=request)
+
+
+@router.post('/settings/code/enable')
+def enable_code(
+    request: Request,
+    code: str = Form(''),
+    user: User = Depends(current_user),
+    db: Session = DB,
+) -> Response:
+    limit(request, 'code_user', str(user.id))
+    if not _confirmed(request):
+        return _confirm_first(request, 'code', 'set up an authenticator')
+    c = ctx(request)
+    codes = svc.enable_totp(c.clock, user, code.strip()[:16])
+    if codes is None:
+        return _page(request, db, user, {'code_error': svc.WRONG_CODE}, 400)
+    audit.record(db, c.clock, 'totp.enabled', actor_id=user.id, ip=client_ip(request))
+    return _page(request, db, user, {'recovery_codes': codes, 'flash': 'Authenticator code on'})
+
+
+@router.post('/settings/code/recovery')
+def new_recovery_codes(
+    request: Request, user: User = Depends(current_user), db: Session = DB
+) -> Response:
+    if not _confirmed(request):
+        return _confirm_first(request, 'code', 'make new recovery codes')
+    if not user.totp_on:
+        return redirect('/settings#code', request=request)
+    codes = svc.new_recovery(user)
+    audit.record(db, ctx(request).clock, 'totp.recovery_new', actor_id=user.id)
+    return _page(request, db, user, {'recovery_codes': codes, 'flash': 'New recovery codes'})
+
+
+@router.post('/settings/code/disable')
+def disable_code(
+    request: Request, user: User = Depends(current_user), db: Session = DB
+) -> Response:
+    if not _confirmed(request):
+        return _confirm_first(request, 'code', 'turn the authenticator code off')
+    was_on = user.totp_on
+    svc.disable_totp(user)
+    if was_on:
+        audit.record(
+            db, ctx(request).clock, 'totp.disabled', actor_id=user.id, ip=client_ip(request)
+        )
+    flash = 'Authenticator code off' if was_on else 'Setup cancelled'
+    return redirect('/settings#code', flash=flash, request=request)

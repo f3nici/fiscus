@@ -8,7 +8,9 @@ installable as a PWA on phones. No external calls, no telemetry, no CDN.
 bootstrap link and CLI recovery links, other sessions ended by revoking a
 passkey or using a recovery link (D56), passkeys added or revoked only after
 proving one in the last ten minutes (D90);
-one person, with no users page, nothing shared and no password (D52);
+one person, with no users page and nothing shared (D52); an optional password
+beside passkeys, with an optional authenticator code and recovery codes, and
+Auto, Light or Dark in Settings (D94);
 accounts with balances typed in and kept by day (D39), moved by bills and
 loan repayments marked paid, payslips, spending taken off the budget and
 money taken out of buckets until the next is typed in (D42, D45, D49, D73,
@@ -112,8 +114,14 @@ doc 10 wins.
   `Settings.passkeys_allowed` decides; the routes answer 503 otherwise.
 - **Adding or revoking a passkey needs a recent passkey** (D90):
   `auth.confirmed`, set at sign-in or by Confirm it is you in Settings.
-- **A user cannot revoke their last passkey.** There is no password sign-in
-  (D52), and `users` has no password columns since migration 0026.
+- **A user cannot revoke their last passkey.** A password is optional
+  beside them (D94): nobody has one until they set it, and a password
+  sign-in never counts as proving a passkey (D90). Hashes are scrypt from
+  the standard library (`security/passwords.py`), codes are `hmac`
+  (`security/totp.py`); add no dependency for either.
+- **Auto, Light or Dark** (D94) is `user_settings.theme` plus localStorage,
+  applied by `static/js/theme.js` in `<head>`. Dark tokens live twice in
+  `app.css` (the media query and `[data-theme='dark']`): change both.
 - **Setup links are single use, time-limited and stored as hashes.** A new
   link for a person revokes their previous one. Bootstrap and recovery are the
   same mechanism; only the bootstrap print and the CLI issue one.

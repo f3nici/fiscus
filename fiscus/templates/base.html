@@ -1,6 +1,8 @@
 {% from "_macros.html" import icon, mark with context %}
 <!DOCTYPE html>
-<html lang="en-AU"{% if hide_amounts %} class="hide-amounts"{% endif %}>
+{# A signed-in person's Auto, Light or Dark goes on the page; theme.js applies
+   it, or the device's own choice from localStorage, before anything paints. #}
+<html lang="en-AU"{% if hide_amounts %} class="hide-amounts"{% endif %}{% if user %} data-theme-pref="{{ user.theme }}"{% endif %}>
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -8,6 +10,7 @@
     <meta name="theme-color" content="#f2f4f7" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#0c0c0d" media="(prefers-color-scheme: dark)">
     <meta name="color-scheme" content="light dark">
+    <script src="/static/js/theme.js"></script>
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">

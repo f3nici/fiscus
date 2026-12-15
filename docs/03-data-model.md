@@ -9,14 +9,14 @@ user's `data_version` (the forecast cache key).
 
 | Table | Notes |
 | --- | --- |
-| users | username, display name, admin and active flags, random `user_handle` for WebAuthn, `data_version`. No password columns: sign-in is passkeys only (D52), and migration 0026 dropped them |
+| users | username, display name, admin and active flags, random `user_handle` for WebAuthn, `data_version`. Optional sign-in beside passkeys (D94, migration 0042): `password_hash` (scrypt, null for no password), `totp_secret`, `totp_enabled_at` (the code is asked only once set), `totp_last_step` (so no code works twice), `totp_recovery` (SHA-256 of each unused recovery code, JSON) |
 | webauthn_credentials | credential id, COSE public key, sign count, transports, name, backed-up flag, created and last used |
 | sessions | SHA-256 of the cookie token, idle and absolute expiry, sign-in method, IP, user agent, when it last proved a passkey (`verified_at`, D90) |
 | setup_links | SHA-256 of the token, purpose (`bootstrap`, `recovery`; `onboard` from before D52), user, expiry, used and revoked times |
 | auth_challenges | WebAuthn challenge by opaque handle, purpose, five-minute expiry, deleted on first use |
 | audit_log | append-only (triggers refuse UPDATE and DELETE) |
 | app_state | small key/value for instance state |
-| user_settings (owned) | low-balance threshold, forecast horizon, spending account, ntfy settings (`ntfy_payslips`: a payday passed without a payslip), `budget_start_day` (the budget month runs from this day), `chart_lines` (forecast chart lines turned off or on in its legend, JSON, D50), `tabs` (the screens on the bottom tabs in order, a JSON list of keys, empty for the default, D67) |
+| user_settings (owned) | low-balance threshold, forecast horizon, spending account, ntfy settings (`ntfy_payslips`: a payday passed without a payslip), `budget_start_day` (the budget month runs from this day), `chart_lines` (forecast chart lines turned off or on in its legend, JSON, D50), `tabs` (the screens on the bottom tabs in order, a JSON list of keys, empty for the default, D67), `theme` (`auto`, `light` or `dark`, D94) |
 
 ## Money
 
