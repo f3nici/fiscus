@@ -16,8 +16,9 @@ the `VERSION` file. Releases up to 1.9.0 are listed on the
   one in Settings, so passkeys alone work as before.
 - `python -m fiscus.cli reset-password <username>` sets a new password from
   the server.
-- Screenshots of the sign-in page and the dashboard, light and dark, phone
-  and desktop, made by CI on every pull request.
+- Screenshots of the sign-in page and the main screens, light and dark, phone
+  and desktop, made by CI on every pull request
+  (`scripts/screenshots.py --review`).
 
 ### Changed
 

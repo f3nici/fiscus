@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 from datetime import timedelta
 
+import httpx2
 import pytest
 from sqlalchemy import select
 
@@ -26,7 +27,9 @@ def with_password(env: Env, username: str = 'sam') -> tuple[User, CsrfClient]:
     return user, client
 
 
-def sign_in(client: CsrfClient, username: str, password: str, next_path: str = '/') -> object:
+def sign_in(
+    client: CsrfClient, username: str, password: str, next_path: str = '/'
+) -> httpx2.Response:
     return client.post(
         '/auth/password', data={'username': username, 'password': password, 'next': next_path}
     )
@@ -226,7 +229,7 @@ def test_the_code_is_asked_after_the_password(env: Env) -> None:
 
     # The same code cannot be used again, even within its half minute.
     again = env.client()
-    handle = handle_of(sign_in(again, 'sam', PASSWORD).text)  # type: ignore[attr-defined]
+    handle = handle_of(sign_in(again, 'sam', PASSWORD).text)
     assert again.post('/auth/code', data={'handle': handle, 'code': code}).status_code == 400
 
 
@@ -234,11 +237,11 @@ def test_a_recovery_code_works_once(env: Env) -> None:
     user, client = with_password(env)
     _secret, codes = turn_code_on(env, client, user)
     first = env.client()
-    handle = handle_of(sign_in(first, 'sam', PASSWORD).text)  # type: ignore[attr-defined]
+    handle = handle_of(sign_in(first, 'sam', PASSWORD).text)
     resp = first.post('/auth/code', data={'handle': handle, 'recovery_code': codes[0].upper()})
     assert resp.status_code == 303 and signed_in(first)
     second = env.client()
-    handle = handle_of(sign_in(second, 'sam', PASSWORD).text)  # type: ignore[attr-defined]
+    handle = handle_of(sign_in(second, 'sam', PASSWORD).text)
     resp = second.post('/auth/code', data={'handle': handle, 'recovery_code': codes[0]})
     assert resp.status_code == 400 and not signed_in(second)
     assert '9 recovery codes left' in client.get('/settings').text
@@ -248,7 +251,7 @@ def test_five_wrong_codes_start_again(env: Env) -> None:
     user, client = with_password(env)
     turn_code_on(env, client, user)
     other = env.client()
-    handle = handle_of(sign_in(other, 'sam', PASSWORD).text)  # type: ignore[attr-defined]
+    handle = handle_of(sign_in(other, 'sam', PASSWORD).text)
     for _ in range(auth_service.CODE_TRIES - 1):
         assert (
             other.post('/auth/code', data={'handle': handle, 'code': '000000'}).status_code == 400
@@ -263,7 +266,7 @@ def test_the_code_step_expires(env: Env) -> None:
     user, client = with_password(env)
     secret, _ = turn_code_on(env, client, user)
     other = env.client()
-    handle = handle_of(sign_in(other, 'sam', PASSWORD).text)  # type: ignore[attr-defined]
+    handle = handle_of(sign_in(other, 'sam', PASSWORD).text)
     env.clock.set(env.clock.now() + timedelta(minutes=6))
     code = totp.code_at(secret, totp.step_at(env.clock.now()))
     resp = other.post('/auth/code', data={'handle': handle, 'code': code})
@@ -312,7 +315,7 @@ def test_codes_are_rate_limited_per_person(env: Env) -> None:
     statuses = []
     for _ in range(3):
         c = env.client()
-        handle = handle_of(sign_in(c, 'sam', PASSWORD).text)  # type: ignore[attr-defined]
+        handle = handle_of(sign_in(c, 'sam', PASSWORD).text)
         for _ in range(4):
             statuses.append(
                 c.post('/auth/code', data={'handle': handle, 'code': '000000'}).status_code

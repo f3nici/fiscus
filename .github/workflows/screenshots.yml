@@ -1,0 +1,79 @@
+name: Screenshots
+
+# Pictures of the app for review on every pull request: the sign-in page and
+# the main screens in light and dark, desktop (1280x800) and phone (390x844),
+# from the made-up household in scripts/screenshots.py. Uploaded as the
+# "screenshots" artifact, and for a pull request from this repository also
+# force-pushed to the ci-screenshots branch (an orphan branch holding only the
+# latest set) so they can be fetched with git.
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    name: Take screenshots
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-dev.lock
+
+      - name: Install (hashes required)
+        run: |
+          pip install --require-hashes --no-deps -r requirements-dev.lock
+          python -m playwright install --with-deps chromium
+
+      - name: Take screenshots
+        run: PYTHONPATH=. python scripts/screenshots.py --review screenshots
+
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots
+          path: screenshots/*.png
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Push to the ci-screenshots branch
+    needs: screenshots
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: screenshots
+          path: shots
+
+      - name: Push
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          cd shots
+          git init -q -b ci-screenshots
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -q -m "Screenshots of $SHA"
+          git push -fq "https://x-access-token:${TOKEN}@github.com/${REPO}.git" ci-screenshots
