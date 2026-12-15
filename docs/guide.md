@@ -569,14 +569,21 @@ Every push runs the checks, builds the image and smoke tests it. With
 build is also pushed as `f3nici/fiscus:sha-<commit>`, a branch's as
 `:<branch>`, and every merge to `main` as `:beta`.
 
-Publishing a GitHub release runs the **Release** workflow: the checks again,
-then the image as the release's version, without a leading `v` (release
-`v1.0.0` is `f3nici/fiscus:1.0.0`), and `:latest` moved to it. A pre-release
-gets its version only. The version is set in one place, the `VERSION` file
-at the root, which the app, the package and the image read; change it before
-releasing, as a release whose tag does not match it is refused. Running
-Release by hand from the Actions tab rebuilds a version, for example from its
-tag.
+Releases publish themselves: bump the `VERSION` file in a pull request and
+merge it. Once CI is green on `main`, the **Auto release** workflow tags that
+commit with the version, publishes the GitHub release (that version's
+`CHANGELOG.md` section where there is one, then the merged pull requests) and
+starts the **Release** workflow. A merge that leaves `VERSION` as it is
+publishes nothing new. Publishing a release by hand on GitHub still works, and
+Auto release then leaves it alone.
+
+The **Release** workflow runs the checks again, then publishes the image as
+the release's version, without a leading `v` (release `v1.0.0` is
+`f3nici/fiscus:1.0.0`), and `:latest` moved to it. A pre-release gets its
+version only. The version is set in one place, the `VERSION` file at the root,
+which the app, the package and the image read; change it before releasing, as
+a release whose tag does not match it is refused. Running Release by hand from
+the Actions tab rebuilds a version, for example from its tag.
 
 | Tag | What it is |
 | --- | --- |

@@ -141,8 +141,9 @@ doc 10 wins.
 - Tests with the feature, not after.
 - Commit, push, open a PR, then watch CI until it is green.
 - A merge to main is pushed as the `beta` image. A release changes `VERSION`
-  (the only place the version is set), then a GitHub release publishes that
-  version and `latest` (D65).
+  (the only place the version is set); once that merge is green, Auto release
+  publishes the GitHub release and the image as that version and `latest`
+  (D65, D92).
 - Verify web changes in a real browser (Playwright, Chromium) and read the
   console before calling it done. `tests/test_browser.py` is the pattern.
 - Verify container changes by running the built image (`scripts/smoke.sh`),
