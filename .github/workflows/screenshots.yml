@@ -43,6 +43,13 @@ jobs:
       - name: Take screenshots
         run: PYTHONPATH=. python scripts/screenshots.py --review screenshots
 
+      # The README's own set too, named readme-*, so a pull request that changes
+      # the look can copy them into docs/screenshots.
+      - name: Take the README's screenshots
+        run: |
+          PYTHONPATH=. python scripts/screenshots.py
+          for f in docs/screenshots/*.png; do cp "$f" "screenshots/readme-${f##*/}"; done
+
       - name: Upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

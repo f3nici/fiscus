@@ -58,6 +58,7 @@ SHOTS = [
     ('loan.png', '/loans', PHONE, '', 'dark'),
     ('pay.png', '/pay', PHONE, '', 'dark'),
     ('tax.png', '/tax', PHONE, '', 'dark'),
+    ('sign-in.png', None, DESKTOP, '', 'light'),
 ]
 # The review set: (name, path); None for the path is the sign-in page.
 REVIEW = [
