@@ -28,3 +28,5 @@ the `VERSION` file. Releases up to 1.9.0 are listed on the
 - Every image is scanned for known vulnerabilities before it is published.
 - Branch builds are no longer published; only `main` (as `beta`) and releases.
 - Follows the Fenici build standard (`STANDARDS.md`).
+- The README's screenshots are taken again with the current look, and show the
+  sign-in page. CI takes the README's set on every pull request too.

@@ -117,10 +117,12 @@ and not financial or tax advice.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/budget.png" alt="Budget lines in groups, with what is left, spent and budgeted, and yearly costs saved up"></td>
-    <td width="50%"><img src="docs/screenshots/forecast.png" alt="The forecast chart for the next 12 months, every account and free to spend, with trend lines"></td>
+    <td width="33%"><img src="docs/screenshots/sign-in.png" alt="The sign-in page: a passkey first, or a password and authenticator code"></td>
+    <td width="33%"><img src="docs/screenshots/budget.png" alt="Budget lines in groups, with what is left, spent and budgeted, and yearly costs saved up"></td>
+    <td width="33%"><img src="docs/screenshots/forecast.png" alt="The forecast chart for the next 12 months, every account and free to spend, with trend lines"></td>
   </tr>
   <tr>
+    <td align="center"><sub>Sign in with a passkey, or a password</sub></td>
     <td align="center"><sub>The budget: lines in groups, yearly costs saved up</sub></td>
     <td align="center"><sub>A year ahead, with the trend and what is free to spend</sub></td>
   </tr>
@@ -149,7 +151,7 @@ and not financial or tax advice.
   </tr>
 </table>
 
-<sub>Everything in these screenshots is made up.</sub>
+<sub>Everything in these screenshots is made up. CI takes a fresh set, light and dark, desktop and phone, on every pull request.</sub>
 
 ## Quick start
 
