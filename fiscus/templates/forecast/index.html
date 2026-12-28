@@ -64,7 +64,7 @@
       <h2>{% call titled('Day-to-day spending assumed', 'assumed', 'About spending assumed') %}Your average over the last 3 months, excluding bills (which are forecast from their schedule). Tick "use in forecast" on a <a href="/budget">budget</a> line to use that amount instead.{% endcall %}</h2>
       <ul class="list">
         {% for e in estimates %}
-          <li><span>{{ e.name }} <span class="pill">{{ 'budget' if e.source == 'budget' else '3-month average' }}</span></span>{{ money_cell(e.monthly_cents) }}</li>
+          <li><span><span dir="auto">{{ e.name }}</span> <span class="pill">{{ 'budget' if e.source == 'budget' else '3-month average' }}</span></span>{{ money_cell(e.monthly_cents) }}</li>
         {% else %}
           <li class="muted">No spending history yet.</li>
         {% endfor %}
@@ -77,7 +77,7 @@
       <ul class="list">
         {% for t in transfers %}
           <li>
-            <span class="grow"><span class="title">{{ t.name }}{% if t.is_tax_set_aside %} <span class="pill">Tax set-aside</span>{% endif %}</span>
+            <span class="grow"><span class="title"><span dir="auto">{{ t.name }}</span>{% if t.is_tax_set_aside %} <span class="pill">Tax set-aside</span>{% endif %}</span>
             <span class="text-xs muted">{{ t.amount_cents | money }} {{ t.frequency }} from {{ names.get(t.from_account_id, '?') }} to {{ names.get(t.to_account_id, '?') }}</span></span>
             <form class="inline" method="post" action="/transfers/{{ t.id }}/delete">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -92,7 +92,7 @@
           <form id="transfer" method="post" action="/transfers">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <div class="form-grid">
-              <div class="field"><label class="label" for="t-name">Name</label><input class="input" id="t-name" name="name" required value="Tax set-aside"></div>
+              <div class="field"><label class="label" for="t-name">Name</label><input class="input" id="t-name" name="name" required maxlength="80" value="Tax set-aside" dir="auto"></div>
               <div class="field"><label class="label" for="t-amount">Amount</label><input class="input" id="t-amount" name="amount" inputmode="decimal" required></div>
               <div class="field"><label class="label" for="t-from">From</label><select class="input" id="t-from" name="from_account_id">{% for a in accounts %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select></div>
               <div class="field"><label class="label" for="t-to">To</label><select class="input" id="t-to" name="to_account_id">{% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if a.is_set_aside else '' }}>{{ a.name }}</option>{% endfor %}</select></div>

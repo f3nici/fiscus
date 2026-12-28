@@ -27,11 +27,15 @@
   }
 
   // Australian dates on the time axis: 16 Oct, and the year at January.
+  // Each point is a calendar day, sent as YYYY-MM-DD and read as midnight
+  // UTC, so it is shown in UTC too: the browser's own time zone would put a
+  // day before it west of Greenwich (STANDARDS.md section 10).
   function day(ts) {
     const d = new Date(ts * 1000);
-    const dm = d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
-    return d.getMonth() === 0 && d.getDate() <= 7 ? dm + ' ' + d.getFullYear() : dm;
+    const dm = d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+    return d.getUTCMonth() === 0 && d.getUTCDate() <= 7 ? dm + ' ' + d.getUTCFullYear() : dm;
   }
+  const utc = (ts) => window.uPlot.tzDate(new Date(ts * 1000), 'Etc/UTC');
 
   // Round steps for the money axis: 1, 2, 2.5 or 5 of a power of ten, four
   // or five of them, with the top one above the highest value. A step is at
@@ -176,6 +180,7 @@
       width: el.clientWidth,
       height,
       series,
+      tzDate: utc,
       scales: { x: { time: true }, y: { range: y.range } },
       axes: axes(compact, y.splits),
       cursor: compact ? { drag: { x: false, y: false }, points: { size: 8 } } : { drag: { x: true, y: false }, points: { size: 8 } },

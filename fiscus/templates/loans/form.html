@@ -5,8 +5,9 @@
   {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
   <form class="card" method="post" action="{{ '/loans/' ~ loan.id if loan else '/loans' }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if loan %}<input type="hidden" name="version" value="{{ loan.version }}">{% endif %}
     <div class="form-grid">
-      <div class="field"><label class="label" for="name">Name</label><input class="input" id="name" name="name" required maxlength="80" value="{{ loan.name if loan else 'Home loan' }}"></div>
+      <div class="field"><label class="label" for="name">Name</label><input class="input" id="name" name="name" required maxlength="80" value="{{ loan.name if loan else 'Home loan' }}" dir="auto"></div>
       <div class="field"><label class="label" for="principal">Amount borrowed</label><input class="input" id="principal" name="principal" inputmode="decimal" required value="{{ loan.principal_cents | money_plain if loan else '' }}"></div>
       <div class="field"><label class="label" for="start_date">Start date</label><input class="input" type="date" id="start_date" name="start_date" required value="{{ loan.start_date.isoformat() if loan else '' }}"></div>
       <div class="field"><label class="label" for="term_years">Term (years)</label><input class="input" type="number" id="term_years" name="term_years" min="1" max="40" value="{{ (loan.term_months // 12) if loan else 30 }}"></div>

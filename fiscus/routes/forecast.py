@@ -17,6 +17,7 @@ from fiscus.forms import (
     ends_after,
     int_or,
     money,
+    note,
     opt_date,
     percent,
     rate,
@@ -34,6 +35,7 @@ from fiscus.models import (
     User,
 )
 from fiscus.services import forecasting, ledger, pay
+from fiscus.services import names as unique_names
 from fiscus.services.access import get_owned, maybe_owned, owned
 from fiscus.services.users import settings_for
 from fiscus.web import DB, ctx, current_user, redirect, render
@@ -235,6 +237,8 @@ def create_scenario(
         )
     except FormError as exc:
         return redirect('/scenarios', flash=str(exc), request=request)
+    if unique_names.taken(db, Scenario, user, sc.name):
+        return redirect('/scenarios', flash=unique_names.message('a scenario'), request=request)
     db.add(sc)
     db.flush()
     return redirect(f'/scenarios/{sc.id}', request=request)
@@ -310,7 +314,7 @@ async def add_adjustment(
                 'date': req_date(f('date'), 'Date').isoformat(),
                 'account_id': acct.id,
                 'amount_cents': amount,
-                'label': f('label')[:80] or 'One-off',
+                'label': note(f('label'), 'Label', 80) or 'One-off',
             }
         elif kind == 'income_change':
             ps = maybe_owned(db, PaySchedule, int_or(f('pay_schedule_id')), user)
@@ -337,7 +341,8 @@ async def add_adjustment(
             start = req_date(f('start_date'), 'Start')
             end = ends_after(start, opt_date(f('end_date'), 'End'))
             params = {
-                'name': f('name')[:80] or ('New bill' if kind == 'new_bill' else 'New income'),
+                'name': note(f('name'), 'Name', 80)
+                or ('New bill' if kind == 'new_bill' else 'New income'),
                 'account_id': acct.id,
                 'amount_cents': money(f('amount'), 'Amount', allow_negative=False),
                 'frequency': choice(f('frequency'), FREQUENCIES, 'Frequency'),

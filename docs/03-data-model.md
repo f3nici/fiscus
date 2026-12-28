@@ -5,6 +5,13 @@ means 6.24 % a year). Datetimes are naive UTC; dates are the household's local
 dates. Tables marked **owned** carry `user_id`, and changing a row bumps that
 user's `data_version` (the forecast cache key).
 
+Since migration 0043 (D95) each person's accounts, buckets (`goals`), budget
+groups, pay schedules, loans and scenarios have names unique ignoring case
+(a unique index on `user_id, lower(name)`), and accounts, bills, buckets, pay
+schedules and loans carry a `version` that SQLAlchemy bumps on every change
+(`version_id_col`), so a save from a stale page is refused. Categories keep
+`UNIQUE (user_id, name)` and are matched ignoring case in the code.
+
 ## Identity
 
 | Table | Notes |

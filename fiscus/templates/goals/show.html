@@ -4,8 +4,8 @@
 {% block content %}
   <div class="page-head">
     <div>
-      <h1>{{ goal.name }}{% if goal.is_tax %} <span class="pill">Tax</span>{% endif %}</h1>
-      <span class="muted text-sm">{% if account %}Held in <a href="/accounts/{{ account.id }}">{{ account.name }}</a>{% else %}Not in a particular account{% endif %}{% if goal_lines %} · saved from the {% for c in goal_lines %}{% if not loop.first %}{{ ' and ' if loop.last else ', ' }}{% endif %}<a href="/budget#line-{{ c.id }}">{{ c.name }}</a>{% endfor %} budget line{{ 's' if goal_lines | length > 1 else '' }}{% endif %}</span>
+      <h1><span dir="auto">{{ goal.name }}</span>{% if goal.is_tax %} <span class="pill">Tax</span>{% endif %}</h1>
+      <span class="muted text-sm">{% if account %}Held in <a href="/accounts/{{ account.id }}" dir="auto">{{ account.name }}</a>{% else %}Not in a particular account{% endif %}{% if goal_lines %} · saved from the {% for c in goal_lines %}{% if not loop.first %}{{ ' and ' if loop.last else ', ' }}{% endif %}<a href="/budget#line-{{ c.id }}" dir="auto">{{ c.name }}</a>{% endfor %} budget line{{ 's' if goal_lines | length > 1 else '' }}{% endif %}</span>
     </div>
     <div class="row head-actions">
       {% include "goals/_status.html" %}
@@ -72,7 +72,7 @@
         </div>
         <div class="field">
           <label class="label" for="move_note">Note (optional)</label>
-          <input class="input" id="move_note" name="note" maxlength="120" placeholder="Flights, pay day...">
+          <input class="input" id="move_note" name="note" maxlength="120" placeholder="Flights, pay day..." dir="auto">
         </div>
         <div class="field">
           <label class="label" for="move_on">Date</label>
@@ -99,12 +99,13 @@
   {% call sheet('bucket-edit-sheet', 'Edit ' ~ goal.name) %}
   <form id="bucket-edit" method="post" action="/buckets/{{ goal.id }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="version" value="{{ goal.version }}">
     {# A link or a page left open from before D86 still opens this. #}
     <span id="goal-edit" hidden></span>
     <div class="form-grid">
       <div class="field">
         <label class="label" for="name">Name</label>
-        <input class="input" id="name" name="name" required maxlength="80" value="{{ goal.name }}">
+        <input class="input" id="name" name="name" required maxlength="80" value="{{ goal.name }}" dir="auto">
       </div>
       <div class="field">
         <label class="label" for="account_id">Held in</label>

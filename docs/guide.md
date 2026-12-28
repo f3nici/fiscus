@@ -525,7 +525,7 @@ All configuration is environment variables (set in `.env`):
 | `FISCUS_ORIGIN` | from base URL | The origin browsers see, for WebAuthn |
 | `FISCUS_RP_ID` | origin's host | WebAuthn relying party ID (your domain) |
 | `FISCUS_TRUSTED_PROXIES` | `172.16.0.0/12` in compose | Who may set forwarded headers: narrow it to your proxy's address |
-| `FISCUS_TIMEZONE` | `Australia/Perth` | Decides what "today" is |
+| `FISCUS_TIMEZONE` | `TZ` if it names a zone, else `Australia/Perth` | Decides what "today" is, and the zone every date and time is shown in |
 | `FISCUS_BACKUP_HOUR` | `2` | Local hour for the nightly backup |
 | `FISCUS_BACKUP_RETENTION_DAYS` | `14` | |
 | `FISCUS_SETUP_LINK_HOURS` | `48` | Recovery links |

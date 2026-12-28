@@ -5,10 +5,11 @@
   {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
   <form class="card" method="post" action="{{ '/accounts/' ~ account.id if account else '/accounts' }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if account %}<input type="hidden" name="version" value="{{ account.version }}">{% endif %}
     <div class="form-grid">
       <div class="field">
         <label class="label" for="name">Name</label>
-        <input class="input" id="name" name="name" required maxlength="80" value="{{ account.name if account else '' }}">
+        <input class="input" id="name" name="name" required maxlength="80" value="{{ account.name if account else '' }}" dir="auto">
       </div>
       <div class="field">
         <label class="label" for="type">Type</label>

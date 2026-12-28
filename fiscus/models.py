@@ -24,6 +24,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -33,6 +34,11 @@ ACCOUNT_TYPES = ('transaction', 'offset', 'savings', 'credit_card')
 FREQUENCIES = ('weekly', 'fortnightly', 'monthly', 'bimonthly', 'quarterly', 'yearly', 'one_off')
 # Irregular pay has no paydays: it is paid whenever it comes (D74).
 PAY_FREQUENCIES = ('weekly', 'fortnightly', 'monthly', 'quarterly', 'irregular')
+
+
+def _unique_name(table: str) -> Index:
+    """Each person's names in `table` unique ignoring case (D95, migration 0043)."""
+    return Index(f'uq_{table}_user_name', 'user_id', text('lower(name)'), unique=True)
 
 
 class Owned:
@@ -213,6 +219,8 @@ class UserSettings(Base, Owned):
 
 class Account(Base, Owned):
     __tablename__ = 'accounts'
+    # One name each, ignoring case (D95).
+    __table_args__ = (_unique_name('accounts'),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)
@@ -227,6 +235,10 @@ class Account(Base, Owned):
     created_at: Mapped[datetime] = mapped_column(DateTime)
     # The day the balance was last typed in by hand.
     balance_updated_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # Bumped on every change: a save from a page loaded before another
+    # change is refused (D95).
+    version: Mapped[int] = mapped_column(Integer, default=1, server_default='1')
+    __mapper_args__ = {'version_id_col': version}
 
 
 class AccountBalance(Base, Owned):
@@ -296,6 +308,7 @@ class BudgetGroup(Base, Owned):
     """A heading on the budget page that budget lines are grouped under."""
 
     __tablename__ = 'budget_groups'
+    __table_args__ = (_unique_name('budget_groups'),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)
@@ -382,6 +395,10 @@ class Bill(Base, Owned):
     # becomes the average of the last three paid (D66).
     varies: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime)
+    # Bumped on every change: a save from a page loaded before another
+    # change is refused (D95).
+    version: Mapped[int] = mapped_column(Integer, default=1, server_default='1')
+    __mapper_args__ = {'version_id_col': version}
 
 
 class BillPayment(Base, Owned):
@@ -409,6 +426,7 @@ class BillPayment(Base, Owned):
 
 class PaySchedule(Base, Owned):
     __tablename__ = 'pay_schedules'
+    __table_args__ = (_unique_name('pay_schedules'),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)
@@ -435,6 +453,10 @@ class PaySchedule(Base, Owned):
     # Off for pay that all goes to tax or savings: the budget leaves it out
     # of what it expects to earn (D88). The forecast and tax still count it.
     in_budget: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Bumped on every change: a save from a page loaded before another
+    # change is refused (D95).
+    version: Mapped[int] = mapped_column(Integer, default=1, server_default='1')
+    __mapper_args__ = {'version_id_col': version}
 
 
 class PayPause(Base, Owned):
@@ -483,6 +505,7 @@ class Payslip(Base, Owned):
 
 class Loan(Base, Owned):
     __tablename__ = 'loans'
+    __table_args__ = (_unique_name('loans'),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)
@@ -500,6 +523,10 @@ class Loan(Base, Owned):
     repayment_account_id: Mapped[int | None] = mapped_column(
         ForeignKey('accounts.id', ondelete='SET NULL', use_alter=True), nullable=True
     )
+    # Bumped on every change: a save from a page loaded before another
+    # change is refused (D95).
+    version: Mapped[int] = mapped_column(Integer, default=1, server_default='1')
+    __mapper_args__ = {'version_id_col': version}
 
     rates: Mapped[list[LoanRate]] = relationship(
         back_populates='loan', cascade='all, delete-orphan', order_by='LoanRate.effective_date'
@@ -597,6 +624,7 @@ class Goal(Base, Owned):
     inside one of the person's accounts. What it holds is its moves added up."""
 
     __tablename__ = 'goals'
+    __table_args__ = (_unique_name('goals'),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)
@@ -614,6 +642,10 @@ class Goal(Base, Owned):
     # Holds the person's tax money: counted as set aside for tax. One per person.
     is_tax: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime)
+    # Bumped on every change: a save from a page loaded before another
+    # change is refused (D95).
+    version: Mapped[int] = mapped_column(Integer, default=1, server_default='1')
+    __mapper_args__ = {'version_id_col': version}
 
     moves: Mapped[list[GoalMove]] = relationship(
         back_populates='goal', cascade='all, delete-orphan', order_by='GoalMove.date'
@@ -678,6 +710,7 @@ class TaxPayment(Base, Owned):
 
 class Scenario(Base, Owned):
     __tablename__ = 'scenarios'
+    __table_args__ = (_unique_name('scenarios'),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)

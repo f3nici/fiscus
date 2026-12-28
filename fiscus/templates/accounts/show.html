@@ -4,7 +4,7 @@
 {% block content %}
   <div class="page-head">
     <div>
-      <h1>{{ account.name }}</h1>
+      <h1 dir="auto">{{ account.name }}</h1>
       <span class="muted text-sm">{{ labels[account.type] }}{% if account.is_set_aside %} · tax set-aside{% endif %}</span>
     </div>
     <div class="row head-actions">
@@ -44,7 +44,7 @@
       <ul class="list">
         {% for v in split.views %}
           <li>
-            <a class="title grow" href="/buckets/{{ v.goal.id }}">{{ v.goal.name }}{% if not v.goal.keep_aside %} <span class="text-xs muted">(counted as free)</span>{% endif %}</a>
+            <a class="title grow" href="/buckets/{{ v.goal.id }}"><span dir="auto">{{ v.goal.name }}</span>{% if not v.goal.keep_aside %} <span class="text-xs muted">(counted as free)</span>{% endif %}</a>
             <span class="num">{{ v.held_cents | money }}</span>
           </li>
         {% endfor %}

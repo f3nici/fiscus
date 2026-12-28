@@ -73,11 +73,36 @@ def choice(value: str, options: tuple[str, ...], label: str) -> str:
     return value
 
 
+def _capped(v: str, label: str, max_len: int) -> str:
+    if len(v) > max_len:
+        raise FormError(f'{label}: keep it to {max_len} characters or fewer')
+    return v
+
+
 def text(value: str, label: str, max_len: int = 120) -> str:
+    """Required text, trimmed. Only spaces counts as empty; longer than
+    `max_len` is refused, not cut short (STANDARDS.md section 10)."""
     v = value.strip()
     if not v:
         raise FormError(f'{label} is required')
-    return v[:max_len]
+    return _capped(v, label, max_len)
+
+
+def note(value: str | None, label: str, max_len: int = 120) -> str:
+    """Optional text, trimmed: empty is allowed, too long is refused."""
+    return _capped((value or '').strip(), label, max_len)
+
+
+# A record edited on a stale page (STANDARDS.md section 10, D95).
+STALE = 'This changed on another device, reload to see it.'
+
+
+def stale(sent: object, version: int) -> bool:
+    """Whether a form loaded at version `sent` is behind the row. A form
+    that sends no version (an older page) is not checked."""
+    if not isinstance(sent, str) or not sent.strip():
+        return False
+    return int_or(sent, -1) != version
 
 
 def percent(value: str, label: str) -> str:

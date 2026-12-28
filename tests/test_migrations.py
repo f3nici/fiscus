@@ -1346,3 +1346,82 @@ def test_password_code_and_theme_columns_are_added_empty(tmp_path: Path) -> None
         assert c.execute(text('PRAGMA foreign_key_check')).all() == []
     command.upgrade(cfg, 'head')
     engine.dispose()
+
+
+def test_names_already_clashing_are_told_apart_and_rows_get_a_version(tmp_path: Path) -> None:
+    """0043 (D95): names that differ only in case are kept, the oldest as it
+    was and later ones numbered, so a unique index can hold them; nothing is
+    deleted, and every row starts at version 1. A downgrade keeps the names."""
+    url = f'sqlite:///{tmp_path / "fiscus.db"}'
+    cfg = alembic_config(url)
+    command.upgrade(cfg, '0042')
+    engine = create_engine(url)
+    with engine.begin() as c:
+        for uid in (1, 2):
+            c.execute(
+                text(
+                    'INSERT INTO users (id, username, display_name, is_admin, is_active,'
+                    ' user_handle, data_version, created_at) VALUES (:id, :u, :u, 1, 1, :h,'
+                    " 0, '2026-01-01')"
+                ),
+                {'id': uid, 'u': f'user{uid}', 'h': bytes([uid]) * 64},
+            )
+        accounts = [
+            (1, 1, 'Everyday'),
+            (2, 1, 'everyday'),
+            (3, 1, 'Everyday (2)'),
+            (4, 1, 'EVERYDAY'),
+            (5, 2, 'Everyday'),
+            (6, 1, 'x' * 80),
+            (7, 1, 'X' * 80),
+        ]
+        for aid, uid, name in accounts:
+            c.execute(
+                text(
+                    'INSERT INTO accounts (id, user_id, name, type, opening_balance_cents,'
+                    " is_set_aside, archived, created_at) VALUES (:id, :u, :n, 'transaction',"
+                    " 0, 0, 0, '2026-01-01')"
+                ),
+                {'id': aid, 'u': uid, 'n': name},
+            )
+        for gid, name in ((1, 'Bills'), (2, 'bills')):
+            c.execute(
+                text(
+                    'INSERT INTO budget_groups (id, user_id, name, position, collapsed)'
+                    ' VALUES (:id, 1, :n, :id, 0)'
+                ),
+                {'id': gid, 'n': name},
+            )
+    command.upgrade(cfg, '0043')
+    with engine.connect() as c:
+        names = dict(c.execute(text('SELECT id, name FROM accounts')).all())
+        assert names == {
+            1: 'Everyday',
+            2: 'everyday (3)',
+            3: 'Everyday (2)',
+            4: 'EVERYDAY (4)',
+            5: 'Everyday',
+            6: 'x' * 80,
+            7: 'X' * 76 + ' (2)',
+        }
+        assert dict(c.execute(text('SELECT id, name FROM budget_groups')).all()) == {
+            1: 'Bills',
+            2: 'bills (2)',
+        }
+        assert set(c.execute(text('SELECT version FROM accounts')).scalars()) == {1}
+        with pytest.raises(Exception, match='UNIQUE'):
+            c.execute(
+                text(
+                    'INSERT INTO accounts (user_id, name, type, opening_balance_cents,'
+                    " is_set_aside, archived, created_at) VALUES (2, 'EVERYDAY', 'savings',"
+                    " 0, 0, 0, '2026-01-01')"
+                )
+            )
+    command.downgrade(cfg, '0042')
+    cols = {col['name'] for col in inspect(engine).get_columns('accounts')}
+    assert 'version' not in cols
+    with engine.connect() as c:
+        assert c.execute(text('SELECT count(*) FROM accounts')).scalar_one() == 7
+        assert c.execute(text('PRAGMA foreign_key_check')).all() == []
+    command.upgrade(cfg, 'head')
+    engine.dispose()

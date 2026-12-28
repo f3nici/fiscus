@@ -13,7 +13,7 @@
           <tbody>
             {% for c in cats %}
               <tr>
-                <td>{{ c.name }}</td>
+                <td dir="auto">{{ c.name }}</td>
                 <td>
                   {% if c.id in budgeted %}<a class="pill pill-upcoming" href="/budget#line-{{ c.id }}">Budget line</a>{% endif %}
                   {% if c.is_income %}<span class="pill pill-ok">Income</span>{% endif %}
@@ -26,7 +26,7 @@
                   {% call sheet('category-' ~ c.id, c.name) %}
                     <form method="post" action="/categories/{{ c.id }}">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                      <div class="field"><label class="label" for="category-name-{{ c.id }}">Name</label><input class="input" id="category-name-{{ c.id }}" name="name" value="{{ c.name }}" required maxlength="80"></div>
+                      <div class="field"><label class="label" for="category-name-{{ c.id }}">Name</label><input class="input" id="category-name-{{ c.id }}" name="name" value="{{ c.name }}" required maxlength="80" dir="auto"></div>
                       <label class="check"><input type="checkbox" name="is_income" value="true" {{ 'checked' if c.is_income }}> Income</label>
                       <label class="check"><input type="checkbox" name="is_business" value="true" {{ 'checked' if c.is_business }}> Business (sole trader)</label>
                       <label class="check"><input type="checkbox" name="is_deductible" value="true" {{ 'checked' if c.is_deductible }}> Tax deductible</label>
@@ -48,7 +48,7 @@
   {% call sheet('category-sheet', 'Add a category') %}
     <form id="new-category" method="post" action="/categories">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <div class="field"><label class="label" for="new-category-name">Name</label><input class="input" id="new-category-name" name="name" required maxlength="80"></div>
+      <div class="field"><label class="label" for="new-category-name">Name</label><input class="input" id="new-category-name" name="name" required maxlength="80" dir="auto"></div>
       <label class="check"><input type="checkbox" name="is_income" value="true"> Income</label>
       <label class="check"><input type="checkbox" name="is_business" value="true"> Business (sole trader)</label>
       <label class="check"><input type="checkbox" name="is_deductible" value="true"> Tax deductible</label>

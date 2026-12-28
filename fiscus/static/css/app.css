@@ -153,6 +153,11 @@
 * { box-sizing: border-box; }
 html { background: var(--ground); color: var(--text); -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
 body { margin: 0; font-family: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: var(--fs-body); line-height: 1.5; background: var(--ground); color: var(--text); min-height: 100vh; }
+/* A long word someone typed wraps rather than widening the page, and a name
+   in Arabic or Hebrew reads in its own direction (dir="auto") without moving
+   the layout (STANDARDS.md section 10). */
+body { overflow-wrap: anywhere; }
+[dir='auto']:not(input, textarea) { text-align: left; }
 h1, h2, h3 { line-height: 1.25; margin: 0 0 0.5rem; letter-spacing: 0; }
 h1 { font-size: var(--fs-title); font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; }
 h2 { font-size: var(--fs-section); font-weight: 600; letter-spacing: -0.005em; }

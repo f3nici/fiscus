@@ -267,6 +267,14 @@ FISCUS_DATA_DIR=./data FISCUS_BASE_URL=http://localhost:8000 python -m fiscus
   row (`ledger.follow`), never the opening balance, and one dated before a
   typed balance, or on its day and put in before it, changes nothing. Tests
   that type a balance and put pay in on the same day move the clock between.
+- **Edge cases (STANDARDS.md section 10, D95).** Text goes through
+  `forms.text` or `forms.note`, which refuse too long rather than cut it.
+  Names a person gives accounts, buckets, budget groups, pay schedules,
+  loans and scenarios are unique ignoring case: ask `services/names.py`
+  before saving. Edit forms of accounts, bills, buckets, pay schedules and
+  loans post the row's `version`; check it with `forms.stale` first. A
+  stored instant shows through the `local` filter, never `strftime` on UTC.
+  User text in a template gets `dir="auto"`.
 - **A test that patches the clock** uses `env.clock.set(...)`; the default is
   10:00 on Thursday 1 October 2026 in Perth.
 - Templates see `user` as a `UserView` snapshot, not the ORM object, so an

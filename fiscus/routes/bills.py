@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from fiscus.clock import utcnow_naive
 from fiscus.domain import recurrence
 from fiscus.forms import (
+    STALE,
     FormError,
     choice,
     ends_after,
@@ -19,6 +20,7 @@ from fiscus.forms import (
     money,
     opt_date,
     req_date,
+    stale,
     text,
 )
 from fiscus.models import FREQUENCIES, Account, Bill, Category, Transaction, User
@@ -157,6 +159,10 @@ async def save_bill(
         v = form.get(key)
         return v if isinstance(v, str) else default
 
+    # Saved from a page loaded before another change: shown again as typed,
+    # still refused until a reload, so the other change is not undone (D95).
+    if bill is not None and stale(form.get('version'), bill.version):
+        return _form(request, db, user, bill, STALE, dict(form))
     try:
         name = text(f('name'), 'Name')
         amount = money(f('amount'), 'Amount', allow_negative=False)

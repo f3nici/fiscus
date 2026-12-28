@@ -11,7 +11,7 @@
     {% for v in views %}
       <a class="card bucket-card" href="/buckets/{{ v.goal.id }}">
         <div class="row between">
-          <h2 class="mb-0">{{ v.goal.name }}{% if v.goal.is_tax %} <span class="pill">Tax</span>{% endif %}</h2>
+          <h2 class="mb-0"><span dir="auto">{{ v.goal.name }}</span>{% if v.goal.is_tax %} <span class="pill">Tax</span>{% endif %}</h2>
           {% include "goals/_status.html" %}
         </div>
         <div class="stat mt-sm">
@@ -35,7 +35,7 @@
       <div class="form-grid">
         <div class="field">
           <label class="label" for="bucket_name">Name</label>
-          <input class="input" id="bucket_name" name="name" required maxlength="80" placeholder="Japan trip, Savings...">
+          <input class="input" id="bucket_name" name="name" required maxlength="80" placeholder="Japan trip, Savings..." dir="auto">
         </div>
         <div class="field">
           <label class="label" for="bucket_account">Held in</label>

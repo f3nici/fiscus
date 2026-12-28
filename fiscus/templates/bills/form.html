@@ -8,8 +8,10 @@
   {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
   <form class="card" method="post" action="{{ '/bills/' ~ bill.id if bill else '/bills' }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {# Kept as sent when a save is refused as stale, so it stays refused until a reload (D95). #}
+    {% if bill %}<input type="hidden" name="version" value="{{ val('version', bill.version) }}">{% endif %}
     <div class="form-grid">
-      <div class="field"><label class="label" for="name">Name</label><input class="input" id="name" name="name" required maxlength="120" value="{{ val('name', bill.name if bill else '') }}"></div>
+      <div class="field"><label class="label" for="name">Name</label><input class="input" id="name" name="name" required maxlength="120" value="{{ val('name', bill.name if bill else '') }}" dir="auto"></div>
       <div class="field"><label class="label" for="amount">Amount</label><input class="input" id="amount" name="amount" inputmode="decimal" required value="{{ val('amount', bill.amount_cents | money_plain if bill else '') }}"></div>
       <div class="field"><label class="label" for="frequency">How often</label>
         <select class="input" id="frequency" name="frequency">

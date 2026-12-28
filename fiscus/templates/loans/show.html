@@ -4,7 +4,7 @@
 {% block content %}
   <div class="page-head">
     <div>
-      <h1>{{ loan.name }}</h1>
+      <h1 dir="auto">{{ loan.name }}</h1>
       <span class="muted text-sm">{{ loan.balance_cents | money }} owing as at {{ loan.balance_date | d }} · {{ s.rate }}% · {{ (loan.term_months // 12) }} years from {{ loan.start_date | d }}</span>
     </div>
     <div class="row">
@@ -70,7 +70,7 @@
       <ul class="list">
         {% for a in offsets %}
           <li>
-            <a href="/accounts/{{ a.id }}">{{ a.name }}</a>
+            <a href="/accounts/{{ a.id }}" dir="auto">{{ a.name }}</a>
             <form class="inline" method="post" action="/loans/{{ loan.id }}/offsets/{{ a.id }}/unlink">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
               <button class="btn btn-sm" type="submit">Unlink</button>

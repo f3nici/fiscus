@@ -18,14 +18,14 @@
           {% for a in accounts %}
             <tr>
               <td>
-                <a href="/accounts/{{ a.id }}">{{ a.name }}</a>
+                <a href="/accounts/{{ a.id }}" dir="auto">{{ a.name }}</a>
                 {% if a.is_set_aside %}<span class="pill">Tax set-aside</span>{% endif %}
                 {% if a.loan_id and loans.get(a.loan_id) %}<span class="pill pill-teal">Offsets {{ loans[a.loan_id].name }}</span>{% endif %}
                 {% if a.archived %}<span class="pill">Archived</span>{% endif %}
                 {% set split = splits.get(a.id) %}
                 {% if split %}
                   <div class="text-xs muted">
-                    {% for v in split.views %}<a href="/buckets/{{ v.goal.id }}">{{ v.goal.name }}</a> {{ v.held_cents | money }} · {% endfor %}
+                    {% for v in split.views %}<a href="/buckets/{{ v.goal.id }}" dir="auto">{{ v.goal.name }}</a> {{ v.held_cents | money }} · {% endfor %}
                     <span class="{{ 'neg' if split.unallocated_cents < 0 else '' }}">Unallocated {{ split.unallocated_cents | money }}</span>
                   </div>
                 {% endif %}
@@ -52,7 +52,7 @@
       <div class="form-grid one-col">
         {% for a in active %}
           <div class="field">
-            <label class="label" for="balance_{{ a.id }}">{{ a.name }}</label>
+            <label class="label" for="balance_{{ a.id }}" dir="auto">{{ a.name }}</label>
             <input class="input" id="balance_{{ a.id }}" name="balance_{{ a.id }}" inputmode="decimal" value="{{ balances.get(a.id, 0) | money_plain }}">
           </div>
         {% endfor %}

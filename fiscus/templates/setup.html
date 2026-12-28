@@ -11,7 +11,7 @@
       </div>
       <div class="field">
         <label class="label" for="display_name">Your name</label>
-        <input class="input" id="display_name" name="display_name" data-extra autocomplete="name">
+        <input class="input" id="display_name" name="display_name" data-extra autocomplete="name" maxlength="120" dir="auto">
       </div>
     {% elif link.purpose == 'recovery' %}
       <h1>Recover your account</h1>
@@ -25,10 +25,10 @@
     {% endif %}
     <div class="field">
       <label class="label" for="passkey_name">Name this passkey</label>
-      <input class="input" id="passkey_name" name="passkey_name" maxlength="80">
+      <input class="input" id="passkey_name" name="passkey_name" maxlength="80" dir="auto">
     </div>
     <div data-passkey-status class="hidden"></div>
     <button class="btn btn-primary" type="button" data-passkey-go>Create passkey</button>
-    <p class="muted text-xs mt">This link works once and expires {{ link.expires_at.strftime('%d %b %Y %H:%M') }} UTC.</p>
+    <p class="muted text-xs mt">This link works once and expires {{ link.expires_at | local(time=true) }} ({{ settings.timezone }}).</p>
   </div>
 {% endblock %}

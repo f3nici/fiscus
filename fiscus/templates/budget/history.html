@@ -99,7 +99,7 @@
             {% for ln in h.lines %}
               <tr>
                 <td>
-                  <a href="{{ ln.href }}">{{ ln.name }}</a>
+                  <a href="{{ ln.href }}" dir="auto">{{ ln.name }}</a>
                   <svg class="spark" viewBox="0 0 {{ h.shown | length * 10 }} 100" preserveAspectRatio="none" aria-hidden="true">
                     {% for m, b in h.line_bars(ln) %}{% if b %}<rect class="{{ 'now' if m.under_way else '' }}" x="{{ loop.index0 * 10 + 1 }}" y="{{ 100 - b }}" width="8" height="{{ b }}"/>{% endif %}{% endfor %}
                     <line class="base" x1="0" y1="100" x2="{{ h.shown | length * 10 }}" y2="100"/>
