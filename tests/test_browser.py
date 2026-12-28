@@ -1489,7 +1489,8 @@ def test_a_save_goes_once_and_says_when_it_fails(server: tuple[str, Any], browse
     with ctx.sessions() as db:
         assert db.execute(text("SELECT count(*) FROM bills WHERE name = 'Gas'")).scalar() == 0
 
-    benign = ('status of 400', 'ERR_INTERNET_DISCONNECTED', 'htmx:sendError')
+    # The browser's and htmx's own notes on the 400 and the dropped save.
+    benign = ('status of 400', 'ERR_INTERNET_DISCONNECTED', 'htmx:sendError', 'htmx:afterRequest')
     real = [e for e in errors if not any(b in e for b in benign)]
     assert real == [], real
     context.close()
