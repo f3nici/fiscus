@@ -1394,7 +1394,7 @@ def test_names_already_clashing_are_told_apart_and_rows_get_a_version(tmp_path: 
             )
     command.upgrade(cfg, '0043')
     with engine.connect() as c:
-        names = dict(c.execute(text('SELECT id, name FROM accounts')).all())
+        names: dict[int, str] = dict(c.execute(text('SELECT id, name FROM accounts')).all())
         assert names == {
             1: 'Everyday',
             2: 'everyday (3)',
