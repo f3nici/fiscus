@@ -1435,3 +1435,62 @@ def test_confirming_before_passkeys_change(server: tuple[str, Any], browser: Any
     context.close()
     # Only the refused request, which the browser logs itself.
     assert all('403' in e for e in errors), errors
+
+
+def test_a_save_goes_once_and_says_when_it_fails(server: tuple[str, Any], browser: Any) -> None:
+    """STANDARDS.md section 10 (D95): a form sent back with its error shows
+    it, a double click on Save makes one bill, and a save with the connection
+    gone says so and keeps what was typed, never leaving for the offline
+    screen."""
+    base, ctx = server
+    with ctx.sessions() as db:
+        alex = create_user(db, ctx.clock, 'alex', 'Alex', is_admin=True)
+        token = auth_service.start_session(
+            db, ctx.settings, ctx.clock, alex, 'test', '127.0.0.1', 'pytest'
+        )
+        db.commit()
+    context = browser.new_context()
+    context.add_cookies([{'name': ctx.settings.session_cookie, 'value': token, 'url': base}])
+    page = context.new_page()
+    errors: list[str] = []
+    page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    save = 'form.card button[type=submit]'
+
+    page.goto(f'{base}/bills/new')
+    page.fill('#name', 'Water')
+    page.fill('#amount', '0')
+    page.fill('#next_due', '2026-12-15')
+    page.click(save)
+    page.wait_for_selector('.alert-error:has-text("Amount: enter more than zero")')
+    assert page.input_value('#name') == 'Water'
+
+    page.fill('#amount', '80')
+    # The second click comes before the first save has answered.
+    page.evaluate(
+        "() => { const b = document.querySelector('form.card button[type=submit]');"
+        ' b.click(); b.click(); }'
+    )
+    page.wait_for_selector('[data-flash]:has-text("Bill saved")', state='attached')
+    page.wait_for_timeout(300)
+    with ctx.sessions() as db:
+        assert db.execute(text("SELECT count(*) FROM bills WHERE name = 'Water'")).scalar() == 1
+
+    page.goto(f'{base}/bills/new')
+    page.fill('#name', 'Gas')
+    page.fill('#amount', '50')
+    page.fill('#next_due', '2026-12-20')
+    context.set_offline(True)
+    page.click(save)
+    page.wait_for_selector('.toast:has-text("could not be reached")')
+    assert page.url.endswith('/bills/new') and page.input_value('#name') == 'Gas'
+    assert not page.locator(save).is_disabled()
+    context.set_offline(False)
+    with ctx.sessions() as db:
+        assert db.execute(text("SELECT count(*) FROM bills WHERE name = 'Gas'")).scalar() == 0
+
+    # The browser's and htmx's own notes on the 400 and the dropped save.
+    benign = ('status of 400', 'ERR_INTERNET_DISCONNECTED', 'htmx:sendError', 'htmx:afterRequest')
+    real = [e for e in errors if not any(b in e for b in benign)]
+    assert real == [], real
+    context.close()

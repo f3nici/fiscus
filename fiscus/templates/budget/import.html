@@ -48,7 +48,7 @@
                   {% if line.amount_cents is not none %}<strong>{{ line.amount_cents | money }}</strong>{% else %}<span class="muted">No amount</span>{% endif %}
                   {% if line.frequency_label %}<span class="pill {{ 'pill-upcoming' if line.cycle_months > 1 else '' }}">{{ line.frequency_label }}</span>{% else %}<span class="pill pill-over">No frequency</span>{% endif %}
                 </td>
-                <td data-label="Category"><input class="input" name="category_{{ line.index }}" list="budget-cats" maxlength="80" value="{{ by_name.get(line.name | lower, line.name) }}" aria-label="Category for {{ line.name }}"></td>
+                <td data-label="Category"><input class="input" name="category_{{ line.index }}" list="budget-cats" maxlength="80" value="{{ by_name.get(line.name | lower, line.name) }}" aria-label="Category for {{ line.name }}" dir="auto"></td>
                 <td data-label="How often">
                   <select class="input" name="cycle_{{ line.index }}" data-cycle-select aria-label="How often {{ line.name }} is spent">
                     {% for months, label in cycles.items() %}<option value="{{ months }}" {{ 'selected' if months == line.cycle_months else '' }}>{{ label }}</option>{% endfor %}

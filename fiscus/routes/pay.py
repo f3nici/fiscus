@@ -35,19 +35,22 @@ from fiscus.domain.pay import (
 from fiscus.domain.tax import fy_bounds
 from fiscus.domain.uploads import MAX_BYTES, ImportError_
 from fiscus.forms import (
+    STALE,
     FormError,
     choice,
     ends_after,
     int_or,
     iso_date,
     money,
+    note,
     opt_date,
     req_date,
+    stale,
     text,
 )
 from fiscus.models import PAY_FREQUENCIES, Account, PayPause, PaySchedule, Payslip, User
 from fiscus.money import fmt, fmt_plain
-from fiscus.services import ledger, pay, pdf_reader
+from fiscus.services import ledger, names, pay, pdf_reader
 from fiscus.services.access import get_owned, maybe_owned, owned
 from fiscus.web import DB, ctx, current_user, redirect, render
 
@@ -336,10 +339,13 @@ def save_schedule(
     out_of_budget: str = Form(''),
     # No longer on the form (D25 hid transactions); saving from it clears any old text.
     match_text: str = Form(''),
+    version: str = Form(''),
     user: User = Depends(current_user),
     db: Session = DB,
 ) -> Response:
     ps = get_owned(db, PaySchedule, schedule_id, user) if schedule_id else None
+    if ps is not None and stale(version, ps.version):
+        return redirect(f'/pay?edit={ps.id}#schedule-sheet', flash=STALE, request=request)
     try:
         anchor = req_date(anchor_date, 'A payday')
         freq = choice(frequency, PAY_FREQUENCIES, 'Frequency')
@@ -363,6 +369,8 @@ def save_schedule(
         )
     except FormError as exc:
         return redirect('/pay', flash=str(exc), request=request)
+    if names.taken(db, PaySchedule, user, str(values['name']), besides=ps):
+        return redirect('/pay', flash=names.message('a pay schedule'), request=request)
     acct = maybe_owned(db, Account, account_id, user)
     flash = 'Pay schedule saved'
     if ps is None:
@@ -486,7 +494,7 @@ def _fill(
 ) -> None:
     """Validate the form into the payslip. Raises FormError."""
     when = req_date(form.date, 'Date')
-    source = form.source.strip()[:120]
+    source = note(form.source, 'Employer')
     link = _link(db, user, form.payday, when, source, slip.id, taken)
     # A payment of irregular pay can leave tax and gross blank: nothing
     # withheld, and gross is net and tax (D74).

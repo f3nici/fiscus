@@ -1,5 +1,5 @@
 {% from "_macros.html" import money_cell, status_pill %}
-<h2>{{ o.bill.name }}</h2>
+<h2 dir="auto">{{ o.bill.name }}</h2>
 <p class="muted">{{ o.due | d('long') }} · {{ status_pill(o.status) }}</p>
 <ul class="list">
   <li><span>{{ 'Expected' if o.bill.varies and not o.payment else 'Amount' }}</span><span class="num">{{ o.amount_cents | money }}</span></li>

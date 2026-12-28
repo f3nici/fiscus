@@ -202,7 +202,7 @@
                     <form method="post" action="/budget/groups/{{ sec.group.id }}">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                       <input type="hidden" name="back" value="{{ back }}">
-                      <div class="field"><label class="label" for="group-name-{{ sec.group.id }}">Name</label><input class="input" id="group-name-{{ sec.group.id }}" name="name" maxlength="80" required value="{{ sec.group.name }}" aria-label="Name of {{ sec.group.name }}"></div>
+                      <div class="field"><label class="label" for="group-name-{{ sec.group.id }}">Name</label><input class="input" id="group-name-{{ sec.group.id }}" name="name" maxlength="80" required value="{{ sec.group.name }}" aria-label="Name of {{ sec.group.name }}" dir="auto"></div>
                       <div class="sheet-actions"><button class="btn btn-primary" type="submit">Rename</button></div>
                     </form>
                     <form method="post" action="/budget/groups/{{ sec.group.id }}/delete" data-confirm="Remove the group {{ sec.group.name }}? Its lines stay in the budget.">
@@ -241,7 +241,7 @@
                 {% if r.category.id in doubled %}<div class="text-xs neg">Your home loan repayments are already in the budget. Remove this line so they are not counted twice.</div>{% endif %}
                 {% set g = goal_for.get(r.category.id) %}
                 {% if g %}
-                  <div class="text-xs muted">Saved into <a href="/buckets/{{ g.id }}">{{ g.name }}</a>, holding {{ goal_held.get(g.id, 0) | money }}</div>
+                  <div class="text-xs muted">Saved into <a href="/buckets/{{ g.id }}" dir="auto">{{ g.name }}</a>, holding {{ goal_held.get(g.id, 0) | money }}</div>
                   <form method="post" action="/buckets/{{ g.id }}/move" class="row mt-sm put-aside">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <input type="hidden" name="back" value="{{ back }}#line-{{ r.category.id }}">
@@ -298,7 +298,7 @@
                     <input type="hidden" name="back" value="{{ back }}">
                     {% set cycle = 1 if r.category.is_income else (r.cycle_months if r.budget else bill_cycles.get(r.category.id, 1)) %}
                     <label class="label" for="name-{{ r.category.id }}">Name</label>
-                    <input class="input" id="name-{{ r.category.id }}" name="name" maxlength="80" required value="{{ r.category.name }}" aria-label="Name of {{ r.category.name }}">
+                    <input class="input" id="name-{{ r.category.id }}" name="name" maxlength="80" required value="{{ r.category.name }}" aria-label="Name of {{ r.category.name }}" dir="auto">
                     <label class="label mt-sm" for="amount-{{ r.category.id }}">{{ 'On top of its bills' if r.bills_cents and not r.category.is_income else 'Amount' }}</label>
                     <input class="input" id="amount-{{ r.category.id }}" name="amount" inputmode="decimal" value="{{ (r.estimate_total_cents if cycle == r.cycle_months else r.estimate_cents * cycle) | money_plain if r.has_budget else ('0.00' if r.bills_cents else '') }}" aria-label="Budget for {{ r.category.name }}">
                     {% if not r.category.is_income %}
@@ -341,7 +341,7 @@
                             <details>
                               <summary aria-label="Change {{ s.note or 'Spent' }}, {{ s.amount_cents | money }}">
                                 <span class="grow">
-                                  <span class="title">{{ s.note or 'Spent' }}</span>
+                                  <span class="title" dir="auto">{{ s.note or 'Spent' }}</span>
                                   <span class="text-xs muted">{{ s.date | d('dm') }}{% if paid %} · {{ paid.name }}{% endif %}</span>
                                 </span>
                                 <span class="num">{{ s.amount_cents | money }}</span>
@@ -357,7 +357,7 @@
                                 <label class="label mt-sm" for="spend-amount-{{ s.id }}">Amount spent</label>
                                 <input class="input" id="spend-amount-{{ s.id }}" name="amount" inputmode="decimal" required value="{{ s.amount_cents | money_plain }}">
                                 <label class="label mt-sm" for="spend-note-{{ s.id }}">Note (optional)</label>
-                                <input class="input" id="spend-note-{{ s.id }}" name="note" maxlength="120" value="{{ s.note }}">
+                                <input class="input" id="spend-note-{{ s.id }}" name="note" maxlength="120" value="{{ s.note }}" dir="auto">
                                 <label class="label mt-sm" for="spend-on-{{ s.id }}">Date</label>
                                 <input class="input" type="date" id="spend-on-{{ s.id }}" name="on" required value="{{ s.date.isoformat() }}">
                                 {% if spend_accts and s.id not in put_aside %}
@@ -416,7 +416,7 @@
         </div>
         <div class="field">
           <label class="label" for="new_category">New category name</label>
-          <input class="input" id="new_category" name="new_category" maxlength="80" placeholder="Only for a new category">
+          <input class="input" id="new_category" name="new_category" maxlength="80" placeholder="Only for a new category" dir="auto">
         </div>
         <div class="field">
           <label class="label" for="add_amount">Amount</label>
@@ -449,7 +449,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="back" value="{{ back }}">
       <p class="muted text-sm">Groups put budget lines under headings with their own totals. Choose a line's group when you edit it. Tap a group's name to hide its lines and see just the totals.</p>
-      <div class="field"><label class="label" for="group_name">Name</label><input class="input" id="group_name" name="name" required maxlength="80" placeholder="Bills, Living, Fun..."></div>
+      <div class="field"><label class="label" for="group_name">Name</label><input class="input" id="group_name" name="name" required maxlength="80" placeholder="Bills, Living, Fun..." dir="auto"></div>
       <div class="sheet-actions"><button class="btn btn-primary" type="submit">Add group</button></div>
     </form>
   {% endcall %}

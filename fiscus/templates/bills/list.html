@@ -22,7 +22,7 @@
             {% set n = next.get(b.id) %}
             <tr class="{{ 'muted' if not b.active else '' }}">
               <td>
-                <a href="/bills/{{ b.id }}">{{ b.name }}</a>
+                <a href="/bills/{{ b.id }}" dir="auto">{{ b.name }}</a>
                 {% if b.varies %}<span class="pill">Varies</span>{% endif %}
                 {% if not b.active %}<span class="pill">Inactive</span>{% endif %}
                 {# On a phone the other columns fold into this line (D83). #}

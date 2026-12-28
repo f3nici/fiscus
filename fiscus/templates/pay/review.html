@@ -37,7 +37,7 @@
                     {% for n in f.notes %}<div class="text-xs muted">{{ n }}</div>{% endfor %}
                   </td>
                   <td class="cell-full" data-label="Pay date"><input class="input" type="date" name="date" value="{{ f.date }}" aria-label="Pay date for {{ r.file_name }}"></td>
-                  <td class="cell-full" data-label="Employer"><input class="input" name="source" maxlength="120" value="{{ f.source }}" aria-label="Employer for {{ r.file_name }}"></td>
+                  <td class="cell-full" data-label="Employer"><input class="input" name="source" maxlength="120" value="{{ f.source }}" aria-label="Employer for {{ r.file_name }}" dir="auto"></td>
                   <td class="num" data-label="Gross"><input class="input num w-money" name="gross" inputmode="decimal" value="{{ f.gross }}" aria-label="Gross for {{ r.file_name }}"></td>
                   <td class="num" data-label="Tax"><input class="input num w-money" name="tax_withheld" inputmode="decimal" value="{{ f.tax_withheld }}" aria-label="Tax withheld for {{ r.file_name }}"></td>
                   <td class="num" data-label="Net"><input class="input num w-money" name="net" inputmode="decimal" value="{{ f.net }}" aria-label="Net for {{ r.file_name }}"></td>

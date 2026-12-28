@@ -7,9 +7,9 @@ from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from fiscus.clock import utcnow_naive
-from fiscus.forms import FormError, choice, money, text
+from fiscus.forms import STALE, FormError, choice, money, stale, text
 from fiscus.models import ACCOUNT_TYPES, Account, Loan, User
-from fiscus.services import goals, ledger
+from fiscus.services import goals, ledger, names
 from fiscus.services.access import get_owned, maybe_owned, owned
 from fiscus.web import DB, ctx, current_user, redirect, render
 
@@ -143,10 +143,13 @@ def save_account(
     is_set_aside: bool = Form(False),
     loan_id: int = Form(0),
     archived: bool = Form(False),
+    version: str = Form(''),
     user: User = Depends(current_user),
     db: Session = DB,
 ) -> Response:
     acct = get_owned(db, Account, account_id, user) if account_id else None
+    if acct is not None and stale(version, acct.version):
+        return _form(request, db, user, acct, STALE)
     try:
         clean_name = text(name, 'Name', 80)
         clean_type = choice(type, ACCOUNT_TYPES, 'Type')
@@ -157,6 +160,8 @@ def save_account(
             raise FormError('Only an offset account can be linked to a loan')
     except FormError as exc:
         return _form(request, db, user, acct, str(exc))
+    if names.taken(db, Account, user, clean_name, besides=acct):
+        return _form(request, db, user, acct, names.message('an account', archived=True))
     if acct is None:
         acct = Account(user_id=user.id, created_at=utcnow_naive(ctx(request).clock))
         db.add(acct)

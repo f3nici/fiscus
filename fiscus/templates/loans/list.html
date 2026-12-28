@@ -9,7 +9,7 @@
   {% for s in rows %}
     <div class="card {{ 'mt' if not loop.first else '' }}">
       <div class="row between">
-        <h2 class="mb-0"><a href="/loans/{{ s.loan.id }}">{{ s.loan.name }}</a></h2>
+        <h2 class="mb-0"><a href="/loans/{{ s.loan.id }}" dir="auto">{{ s.loan.name }}</a></h2>
         <a class="btn btn-sm" href="/loans/{{ s.loan.id }}">Details</a>
       </div>
       <div class="kpis cols-4">

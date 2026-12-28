@@ -140,12 +140,6 @@
   window.addEventListener('offline', offlineBanner);
   document.addEventListener('DOMContentLoaded', offlineBanner);
 
-  document.addEventListener('htmx:sendError', () => {
-    // A boosted navigation that cannot reach the server: show the offline
-    // screen rather than leave stale figures on the page.
-    window.location.href = '/offline';
-  });
-
   // ---------------------------------------------------- between screens
   // A tapped tab lights up at once, a bar runs along the top until the page
   // comes, and the page slides in from the side its tab is on (D67).
@@ -392,6 +386,85 @@
     content.textContent = 'Loading…';
     d.showModal();
     window.htmx.ajax('GET', trigger.getAttribute('data-sheet'), { target: '#sheet-content', swap: 'innerHTML' });
+  });
+
+  // ------------------------------------------------------ one save at once
+  // While a form's request runs its submit buttons are off, and a second
+  // submit (a double click, Enter again) is dropped, so nothing saves twice
+  // (STANDARDS.md section 10). htmx has read the form's values by
+  // htmx:beforeRequest, so the pressed button's value still goes.
+  const SUBMITS = 'button:not([type=button]):not([type=reset]), input[type=submit]';
+  function busy(form, on) {
+    form.toggleAttribute('data-busy', on);
+    const buttons = [...form.querySelectorAll(SUBMITS)];
+    if (form.id) buttons.push(...document.querySelectorAll(`[form="${CSS.escape(form.id)}"]`));
+    buttons.forEach((b) => {
+      if (on && !b.disabled) {
+        b.disabled = true;
+        b.setAttribute('data-busy-off', '');
+      } else if (!on && b.hasAttribute('data-busy-off')) {
+        b.disabled = false;
+        b.removeAttribute('data-busy-off');
+      }
+    });
+  }
+  document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (form.hasAttribute && form.hasAttribute('data-busy')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  }, true);
+  document.addEventListener('htmx:beforeRequest', (e) => {
+    const d = e.detail;
+    const verb = d.requestConfig && d.requestConfig.verb;
+    const form = d.elt && d.elt.closest ? d.elt.closest('form') : null;
+    if (!form || !verb || verb === 'get') return;
+    busy(form, true);
+    d.xhr.addEventListener('loadend', () => busy(form, false), { once: true });
+  });
+  // A form htmx does not send (hx-boost="false") usually leaves the page.
+  // Off until then, but on again after a while, as a download stays put, and
+  // when the browser brings the page back from its cache.
+  document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (e.defaultPrevented || !form.matches || (form.method || '').toLowerCase() !== 'post') return;
+    setTimeout(() => busy(form, true), 0);
+    setTimeout(() => busy(form, false), 8000);
+  });
+  window.addEventListener('pageshow', () => {
+    document.querySelectorAll('form[data-busy]').forEach((f) => busy(f, false));
+  });
+
+  // ------------------------------------------- failed or unreachable saves
+  // htmx leaves a 4xx or 5xx answer unswapped. A whole page (a form sent
+  // back with its error, the error page) is swapped like any other, so its
+  // plain message shows; anything smaller says so in a snackbar.
+  document.addEventListener('htmx:beforeSwap', (e) => {
+    const d = e.detail;
+    const status = d.xhr.status;
+    if (status < 400 || d.xhr.getResponseHeader('HX-Redirect')) return;
+    if (d.target === document.body) {
+      d.shouldSwap = true;
+      d.isError = false;
+    } else {
+      toast('That did not work, so nothing was saved. Try again.');
+    }
+  });
+  document.addEventListener('htmx:sendError', (e) => {
+    const verb = e.detail.requestConfig && e.detail.requestConfig.verb;
+    if (!verb || verb === 'get') {
+      // A boosted navigation that cannot reach the server: show the offline
+      // screen rather than leave stale figures on the page.
+      window.location.href = '/offline';
+      return;
+    }
+    // A save: the form stays as typed. Reload shows whether it got there
+    // before the connection dropped, so it is never sent twice blind.
+    toast('Fiscus could not be reached, so this may not have saved.', 'Reload', () => window.location.reload());
+  });
+  document.addEventListener('htmx:timeout', () => {
+    toast('Fiscus is taking too long to answer. Check your connection.', 'Reload', () => window.location.reload());
   });
 
   // --------------------------------------------------------- confirmations

@@ -22,7 +22,7 @@
         {% for o in to_put_in %}
           <li>
             <span class="grow">
-              <span class="title">{{ o.name }}</span>
+              <span class="title" dir="auto">{{ o.name }}</span>
               <span class="text-xs muted">{{ o.payday.strftime('%a') }} {{ o.payday | d }} · expected {{ owed[o.key] | money }}</span>
             </span>
             <a class="btn btn-sm btn-primary" href="/pay?payday={{ o.key }}#slip-form">Add payslip</a>
@@ -46,13 +46,13 @@
           <li>
             {% if s.frequency == 'irregular' %}
               <span class="grow">
-                <span class="title">{{ s.name }}</span>
+                <span class="title" dir="auto">{{ s.name }}</span>
                 <span class="text-xs muted">Irregular · {% if last_year.get(s.id) %}this month, as {{ today.strftime('%B') }} last year{% else %}a typical month, {{ 'the last year\'s average' if paid_any[s.id] else 'as you put it' }}{% endif %}{% if s.end_date %} · ends {{ s.end_date | d }}{% endif %}{% if not s.in_budget %} · <span class="kept-out">not in the budget</span>{% endif %}{% if p %} · <a class="pause-note" href="/pay?pause={{ s.id }}">{{ pause_note(p, today) }}</a>{% endif %}</span>
               </span>
               <span class="num {{ 'muted' if on_hold or not s.in_budget else 'pos' }}">~{{ expected[s.id] | money }}</span>
             {% else %}
               <span class="grow">
-                <span class="title">{{ s.name }}</span>
+                <span class="title" dir="auto">{{ s.name }}</span>
                 <span class="text-xs muted">{{ s.frequency | capitalize }} · next {{ next[s.id] | d if next[s.id] else 'none' }}{% if s.end_date %} · ends {{ s.end_date | d }}{% endif %}{% if s.varies %} · varies, {% if last_year.get(s.id) %}as {{ (next[s.id] or today).strftime('%B') }} last year{% else %}{{ 'recent average' if average[s.id] != s.net_cents else 'your typical pay' }}{% endif %}{% endif %}{% if not s.in_budget %} · <span class="kept-out">not in the budget</span>{% endif %}{% if p %} · <a class="pause-note" href="/pay?pause={{ s.id }}">{{ pause_note(p, today) }}</a>{% endif %}</span>
               </span>
               <span class="num {{ 'muted' if on_hold or not s.in_budget else 'pos' }}">{% if s.varies %}~{% endif %}{{ expected[s.id] | money }}</span>
@@ -98,8 +98,9 @@
       {% call sheet('schedule-sheet', 'Edit ' ~ e.name if e else 'Add a pay schedule', show=e) %}
       <form method="post" action="{{ '/pay/schedules/' ~ e.id if e else '/pay/schedules' }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {% if e %}<input type="hidden" name="version" value="{{ e.version }}">{% endif %}
         <div class="form-grid">
-          <div class="field"><label class="label" for="ps-name">Name</label><input class="input" id="ps-name" name="name" required maxlength="80" value="{{ e.name if e else 'Salary' }}"></div>
+          <div class="field"><label class="label" for="ps-name">Name</label><input class="input" id="ps-name" name="name" required maxlength="80" value="{{ e.name if e else 'Salary' }}" dir="auto"></div>
           <div class="field"><span class="label"><label for="ps-freq">How often</label>{% call help('schedule', 'About pay schedules') %}Gross and tax are for the tax estimate. Left blank, it uses this job's payslips once there are some, and until then counts the pay as having no tax taken out, as for contract work.<span class="p">Irregular is for pay with no set days, such as pay from your own business. Put in each payment as it comes. The budget, forecast and tax estimate expect a typical month: the average of the last year, or what you put here until it has paid anything.</span><span class="p">Pay that varies, or irregular pay, can expect what it paid the same month last year instead, from its payslips, so a quiet January or a busy December shows as one. A payday with no payslip counts as nothing paid, and a month from before its first payslip expects the average.</span><span class="p">Pay that all goes to tax or savings, so none of it is there to spend, can be kept out of the budget: Expected to earn leaves it out. The forecast still puts it in the account it is paid into, the tax estimate still counts it, and its payslips are still asked for.</span>{% endcall %}</span>
             <select class="input" id="ps-freq" name="frequency">{% for f in freqs %}<option value="{{ f }}" {{ 'selected' if (e and e.frequency == f) or (not e and f == 'fortnightly') else '' }}>{{ 'Irregular (whenever it comes)' if f == 'irregular' else f | capitalize }}</option>{% endfor %}</select>
           </div>
@@ -197,7 +198,7 @@
         {% endif %}
         <div class="form-grid">
           <div class="field"><label class="label" for="slip-date">Pay date</label><input class="input" type="date" id="slip-date" name="date" required value="{{ f.date or today.isoformat() }}"></div>
-          <div class="field"><label class="label" for="slip-source">Employer</label><input class="input" id="slip-source" name="source" maxlength="120" value="{{ f.source }}"></div>
+          <div class="field"><label class="label" for="slip-source">Employer</label><input class="input" id="slip-source" name="source" maxlength="120" value="{{ f.source }}" dir="auto"></div>
           <div class="field"><label class="label" for="slip-gross">Gross</label><input class="input" id="slip-gross" name="gross" inputmode="decimal" value="{{ f.gross }}"></div>
           <div class="field"><label class="label" for="slip-tax">Tax withheld</label><input class="input" id="slip-tax" name="tax_withheld" inputmode="decimal" value="{{ f.tax_withheld }}"></div>
           <div class="field"><label class="label" for="slip-net">Net</label><input class="input" id="slip-net" name="net" inputmode="decimal" required value="{{ f.net }}"></div>
@@ -226,7 +227,7 @@
           {% for p in slips %}
             <tr>
               <td class="cell-date nowrap">{{ p.date | d }}</td>
-              <td class="cell-full cell-from">{{ p.source }}{% if p.date > today %} <span class="pill">Expected</span>{% endif %}
+              <td class="cell-full cell-from"><span dir="auto">{{ p.source }}</span>{% if p.date > today %} <span class="pill">Expected</span>{% endif %}
                 {# Only what the row does not already say: another payday, irregular pay, a one-off or no pay. #}
                 {% set named = names.get(p.schedule_id, 'Pay') %}
                 {% set no_pay = p.net_cents == 0 and p.gross_cents == 0 %}

@@ -14,6 +14,7 @@ from starlette.background import BackgroundTask
 
 from fiscus import nav
 from fiscus.clock import utcnow_naive
+from fiscus.forms import FormError, note
 from fiscus.models import Account, AuthSession, User, WebAuthnCredential
 from fiscus.money import MoneyError, parse_cents
 from fiscus.routes.auth import _json, limit
@@ -255,7 +256,11 @@ def rename_passkey(
     cred = _own_cred(db, user, cred_id)
     if cred is None:
         return _page(request, db, user, {'error': 'Passkey not found'}, 404)
-    old, cred.name = cred.name, (name.strip() or 'Passkey')[:80]
+    try:
+        clean = note(name, 'Passkey name', 80)
+    except FormError as exc:
+        return _page(request, db, user, {'error': str(exc)}, 400)
+    old, cred.name = cred.name, clean or 'Passkey'
     audit.record(
         db,
         c.clock,

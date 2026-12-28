@@ -15,10 +15,11 @@ from sqlalchemy.orm import Session
 
 from fiscus.clock import utcnow_naive
 from fiscus.domain.tax import TaxConfigError
-from fiscus.forms import FormError, money, opt_date, text
+from fiscus.forms import STALE, FormError, money, opt_date, stale, text
+from fiscus.forms import note as note_text
 from fiscus.models import Account, Category, Goal, GoalMove, User
 from fiscus.money import fmt
-from fiscus.services import budgeting, ledger, taxes
+from fiscus.services import budgeting, ledger, names, taxes
 from fiscus.services import goals as service
 from fiscus.services.access import get_owned, maybe_owned
 from fiscus.web import DB, ctx, current_user, redirect, render
@@ -151,6 +152,8 @@ def create_goal(
         saved_cents = money(saved, 'Already saved', allow_negative=False) if saved.strip() else 0
     except FormError as exc:
         return redirect('/buckets', flash=str(exc), request=request)
+    if names.taken(db, Goal, user, clean):
+        return redirect('/buckets', flash=names.message('a bucket', archived=True), request=request)
     goal = Goal(
         user_id=user.id,
         name=clean,
@@ -198,17 +201,24 @@ def save_goal(
     keep_aside: bool = Form(False),
     is_tax: bool = Form(False),
     category_id: Annotated[list[int], Form()] = [],  # noqa: B006
+    version: str = Form(''),
     user: User = Depends(current_user),
     db: Session = DB,
 ) -> Response:
     goal = get_owned(db, Goal, goal_id, user)
     c = ctx(request)
+    if stale(version, goal.version):
+        return redirect(f'/buckets/{goal.id}', flash=STALE, request=request)
     try:
         clean, cents, when, acct = _fields(db, user, name, target, target_date, account_id)
         chosen = _chosen(db, user, category_id)
         holds_cents = _holds(holds, holds_was)
     except FormError as exc:
         return redirect(f'/buckets/{goal.id}', flash=str(exc), request=request)
+    if names.taken(db, Goal, user, clean, besides=goal):
+        return redirect(
+            f'/buckets/{goal.id}', flash=names.message('a bucket', archived=True), request=request
+        )
     goal.name = clean
     goal.target_cents = cents
     goal.target_date = when
@@ -250,6 +260,7 @@ def add_move(
         if cents == 0:
             raise FormError('Enter an amount')
         when = opt_date(on, 'Date') or c.clock.today()
+        note = note_text(note, 'Note')
         if direction != 'out' and as_spent and line is None:
             # Ticked to spend it from a line, which no longer saves into it:
             # not a plain move in its place.

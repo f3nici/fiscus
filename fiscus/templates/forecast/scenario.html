@@ -3,7 +3,7 @@
 {% block title %}{{ sc.name }}{% endblock %}
 {% block content %}
   <div class="page-head">
-    <h1>{{ sc.name }}</h1>
+    <h1 dir="auto">{{ sc.name }}</h1>
     <div class="row">
       <a class="btn btn-primary" href="/forecast?scenario_id={{ sc.id }}">Compare with base</a>
       <form method="post" action="/scenarios/{{ sc.id }}/delete" data-confirm="Delete this scenario?">
@@ -50,7 +50,7 @@
       </select>
     </div>
     <div class="form-grid">
-      <div class="field" data-kind="one_off"><label class="label" for="s-label">Label</label><input class="input" id="s-label" name="label" maxlength="80" placeholder="New car tyres"></div>
+      <div class="field" data-kind="one_off"><label class="label" for="s-label">Label</label><input class="input" id="s-label" name="label" maxlength="80" placeholder="New car tyres" dir="auto"></div>
       <div class="field" data-kind="one_off"><label class="label" for="s-dir">Money</label><select class="input" id="s-dir" name="direction"><option value="out">Out (expense)</option><option value="in">In (income)</option></select></div>
       <div class="field" data-kind="one_off extra_repayment"><label class="label" for="s-date">Date</label><input class="input" type="date" id="s-date" name="date" value="{{ today.isoformat() }}"></div>
       <div class="field" data-kind="one_off new_bill new_income extra_repayment"><label class="label" for="s-amount">Amount</label><input class="input" id="s-amount" name="amount" inputmode="decimal"></div>
@@ -75,7 +75,7 @@
         <select class="input" id="s-loan" name="loan_id">{% for l in loans %}<option value="{{ l.id }}">{{ l.name }}</option>{% endfor %}</select>
       </div>
       <div class="field" data-kind="rate_change"><label class="label" for="s-rate">New rate %</label><input class="input" id="s-rate" name="rate" inputmode="decimal"></div>
-      <div class="field" data-kind="new_bill new_income"><label class="label" for="s-name">Name</label><input class="input" id="s-name" name="name" maxlength="80"></div>
+      <div class="field" data-kind="new_bill new_income"><label class="label" for="s-name">Name</label><input class="input" id="s-name" name="name" maxlength="80" dir="auto"></div>
       <div class="field" data-kind="new_bill new_income extra_repayment"><label class="label" for="s-freq">How often</label>
         <select class="input" id="s-freq" name="frequency">{% for f in freqs %}<option value="{{ f }}">{{ f | replace('_', '-') | capitalize }}</option>{% endfor %}</select>
       </div>

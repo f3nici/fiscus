@@ -15,9 +15,19 @@ from fiscus.domain.budget_import import MORTGAGE
 from fiscus.domain.forecast import MonthAhead
 from fiscus.domain.uploads import MAX_BYTES, ImportError_
 from fiscus.forms import FormError, iso_date, money, req_date, text
+from fiscus.forms import note as note_text
 from fiscus.models import Account, Budget, BudgetGroup, BudgetSpend, Category, Loan, User
 from fiscus.money import fmt
-from fiscus.services import budget_groups, budgeting, forecasting, goals, history, ledger, loans
+from fiscus.services import (
+    budget_groups,
+    budgeting,
+    forecasting,
+    goals,
+    history,
+    ledger,
+    loans,
+    names,
+)
 from fiscus.services import budget_import as importer
 from fiscus.services.access import get_owned, maybe_owned, owned
 from fiscus.services.users import settings_for
@@ -170,6 +180,8 @@ def save_budget(
         cents = money(amount, 'Amount', allow_negative=False)
         saved_cents = money(saved, 'Saved now') if saved.strip() else None
         typed_name = text(name, 'Name', 80) if category_id and name.strip() else None
+        if found is None:
+            new_category = text(new_category, 'Category', 80)
     except FormError as exc:
         return redirect(target, flash=str(exc), request=request)
     # Made only once the line is valid, so a mistyped amount leaves no category.
@@ -236,6 +248,8 @@ def add_group(
         clean = text(name, 'Group name', 80)
     except FormError as exc:
         return redirect(_back(back, 'add-group'), flash=str(exc), request=request)
+    if names.taken(db, BudgetGroup, user, clean):
+        return redirect(_back(back, 'add-group'), flash=names.message('a group'), request=request)
     group = budget_groups.add_group(db, user, clean)
     return redirect(_back(back, f'group-{group.id}'), flash=f'Group {clean} added', request=request)
 
@@ -263,9 +277,14 @@ def rename_group(
 ) -> Response:
     group = get_owned(db, BudgetGroup, group_id, user)
     try:
-        group.name = text(name, 'Group name', 80)
+        clean = text(name, 'Group name', 80)
     except FormError as exc:
         return redirect(_back(back, f'group-{group.id}'), flash=str(exc), request=request)
+    if names.taken(db, BudgetGroup, user, clean, besides=group):
+        return redirect(
+            _back(back, f'group-{group.id}'), flash=names.message('a group'), request=request
+        )
+    group.name = clean
     db.flush()
     return redirect(
         _back(back, f'group-{group.id}'), flash=f'Group renamed to {group.name}', request=request
@@ -415,6 +434,7 @@ def add_spend(
         if cents == 0:
             raise FormError('Enter an amount')
         when = req_date(on, 'Date') if on else today
+        note = note_text(note, 'Note')
     except FormError as exc:
         return redirect(target, flash=str(exc), request=request)
     before = ledger.balances(db, user, today)
@@ -423,7 +443,7 @@ def add_spend(
         category_id=cat.id,
         date=when,
         amount_cents=cents,
-        note=note.strip()[:120],
+        note=note,
         created_at=utcnow_naive(c.clock),
     )
     db.add(spend)
@@ -483,13 +503,14 @@ def change_spend(
         if cents == 0:
             raise FormError('Enter an amount')
         when = req_date(on, 'Date') if on else spend.date
+        note = note_text(note, 'Note')
     except FormError as exc:
         return redirect(target, flash=str(exc), request=request)
     before = ledger.balances(db, user, today)
     spend.category_id = cat.id
     spend.amount_cents = cents
     spend.date = when
-    spend.note = note.strip()[:120]
+    spend.note = note
     db.flush()
     if aside:
         goals.follow_spend(db, user, spend, was, cat)

@@ -7,10 +7,21 @@ from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from fiscus.domain.recurrence import add_months
-from fiscus.forms import FormError, choice, iso_date, money, opt_date, rate, req_date, text
+from fiscus.forms import (
+    STALE,
+    FormError,
+    choice,
+    iso_date,
+    money,
+    opt_date,
+    rate,
+    req_date,
+    stale,
+    text,
+)
 from fiscus.models import Account, Loan, LoanRate, User
 from fiscus.money import fmt
-from fiscus.services import ledger, loans
+from fiscus.services import ledger, loans, names
 from fiscus.services.access import get_owned, maybe_owned, owned
 from fiscus.web import DB, ctx, current_user, local_path, redirect, render
 
@@ -76,10 +87,13 @@ def save_loan(
     repayment_override: str = Form(''),
     first_repayment_date: str = Form(''),
     repayment_account_id: int = Form(0),
+    version: str = Form(''),
     user: User = Depends(current_user),
     db: Session = DB,
 ) -> Response:
     loan = get_owned(db, Loan, loan_id, user) if loan_id else None
+    if loan is not None and stale(version, loan.version):
+        return _form(request, db, user, loan, STALE)
     try:
         start = req_date(start_date, 'Start date')
         term_months = max(1, min(40, term_years)) * 12
@@ -114,6 +128,8 @@ def save_loan(
         first_rate = rate(initial_rate, 'Interest rate') if loan is None else None
     except FormError as exc:
         return _form(request, db, user, loan, str(exc))
+    if names.taken(db, Loan, user, str(values['name']), besides=loan):
+        return _form(request, db, user, loan, names.message('a loan'))
     acct = maybe_owned(db, Account, repayment_account_id, user)
     if loan is None:
         loan = Loan(user_id=user.id, **values)

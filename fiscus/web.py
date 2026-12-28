@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, unquote, urlsplit
@@ -13,6 +13,8 @@ from urllib.parse import quote, unquote, urlsplit
 from fastapi import Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
+from jinja2 import pass_context
+from jinja2.runtime import Context
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.concurrency import run_in_threadpool
@@ -330,6 +332,19 @@ def _date_fmt(d: date | None, style: str = 'short') -> str:
     return f'{d.day} {d.strftime("%b %Y")}'
 
 
+@pass_context
+def _local(context: Context, when: datetime | None, time: bool = False) -> str:
+    """A stored instant (naive UTC) as the day, and time if asked, in
+    FISCUS_TIMEZONE: never the server's own zone (STANDARDS.md section 10)."""
+    if when is None:
+        return ''
+    settings = context.get('settings')
+    aware = when.replace(tzinfo=UTC) if when.tzinfo is None else when
+    local = aware.astimezone(settings.tz) if isinstance(settings, Settings) else aware
+    out = f'{local.day} {local.strftime("%b %Y")}'
+    return f'{out} {local.strftime("%H:%M")}' if time else out
+
+
 def make_templates() -> Jinja2Templates:
     t = Jinja2Templates(directory=str(TEMPLATE_DIR))
     env = t.env
@@ -338,6 +353,7 @@ def make_templates() -> Jinja2Templates:
     env.filters['money_plain'] = fmt_plain
     env.filters['money_short'] = fmt_short
     env.filters['d'] = _date_fmt
+    env.filters['local'] = _local
     env.filters['tojson_attr'] = lambda v: json.dumps(v, separators=(',', ':'))
     env.globals['version'] = __version__
     env.globals['screens'] = nav.SCREENS

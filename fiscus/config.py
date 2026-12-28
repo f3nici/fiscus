@@ -115,6 +115,24 @@ class Settings:
         return '__Host-fiscus-hide-amounts' if self.cookie_secure else 'fiscus_hide_amounts'
 
 
+DEFAULT_TIMEZONE = 'Australia/Perth'
+
+
+def _tz_fallback(tz: str) -> str:
+    """With FISCUS_TIMEZONE unset, TZ when it names an IANA zone (the
+    standard's setting, STANDARDS.md section 10), else Australia/Perth. Never
+    the server's own zone: a TZ such as ':/etc/localtime' or 'AEST-10' is not
+    a zone name, so it falls back too."""
+    tz = tz.strip()
+    if not tz or tz.startswith(':'):
+        return DEFAULT_TIMEZONE
+    try:
+        ZoneInfo(tz)
+    except Exception:
+        return DEFAULT_TIMEZONE
+    return tz
+
+
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     env = os.environ if env is None else env
     base_url = env.get('FISCUS_BASE_URL', 'http://localhost:8000').rstrip('/')
@@ -130,7 +148,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         )
 
     # FISCUS_SECRET_KEY was required once and never used; one still set is ignored.
-    timezone = env.get('FISCUS_TIMEZONE', 'Australia/Perth')
+    timezone = env.get('FISCUS_TIMEZONE', '') or _tz_fallback(env.get('TZ', ''))
     try:
         ZoneInfo(timezone)
     except Exception as exc:

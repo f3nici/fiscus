@@ -4,7 +4,7 @@
 {% block content %}
   <div class="page-head">
     <div>
-      <h1>{{ bill.name }}</h1>
+      <h1 dir="auto">{{ bill.name }}</h1>
       <span class="muted text-sm">{{ freq[bill.frequency] }} · {{ bill.amount_cents | money }}{% if bill.varies %}, varies{% endif %}{% if not bill.active %} · inactive{% endif %}</span>
     </div>
     <div class="row">
@@ -18,7 +18,7 @@
   <div class="card">
     <ul class="list">
       <li><span>Paid from</span><span>{{ account.name if account else 'Your spending account' }}</span></li>
-      <li><span>Category</span><span>{% if category %}<a href="/bills?category={{ category.id }}">{{ category.name }}</a>{% else %}None{% endif %}</span></li>
+      <li><span>Category</span><span>{% if category %}<a href="/bills?category={{ category.id }}" dir="auto">{{ category.name }}</a>{% else %}None{% endif %}</span></li>
       {% if bill.end_date %}<li><span>Ends</span><span>{{ bill.end_date | d }}</span></li>{% endif %}
       {% if bill.varies %}<li><span>Amount varies</span><span>Each one marked paid makes it the average of the last 3 paid</span></li>{% endif %}
     </ul>
