@@ -44,6 +44,9 @@ the `VERSION` file. Releases up to 1.9.0 are listed on the
 
 ### Fixed
 
+- A bucket topped up from a budget month still to come now lets that money
+  be taken out straight away, as its Holds says. Money put in by hand for a
+  later day counts from that day everywhere, not only when taking out.
 - A double click on Save saves once: buttons are off while a save runs.
 - A form sent back with an error, and the error page, now show; before, the
   page stayed as it was with no message.

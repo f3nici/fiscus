@@ -511,3 +511,40 @@ def test_old_goal_links_keep_their_path_as_sent_and_open_their_sheets(env: Env) 
     page = a.get(f'/buckets/{pot}').text
     sheet = page[page.index('id="bucket-edit-sheet"') :]
     assert '<span id="goal-edit" hidden></span>' in sheet[: sheet.index('</dialog>')]
+
+
+def test_a_put_aside_from_a_budget_month_to_come_is_there_to_take_out(env: Env) -> None:
+    a = env.login(env.user('alex'))
+    main = make_account(a, 'Main', 'transaction', '5000')
+    a.post('/budget', data={'new_category': 'Upkeep', 'amount': '500'})
+    with env.db() as db:
+        cid = db.execute(select(Category.id).where(Category.name == 'Upkeep')).scalar_one()
+    pot = _goal(a, name='Upkeep', account_id=str(main), category_id=str(cid), keep_aside='true')
+    a.post(f'/buckets/{pot}/move', data={'amount': '30', 'as_spent': 'true'})
+    a.post(f'/buckets/{pot}/move', data={'amount': '25', 'direction': 'out'})
+    # Put aside from November's budget, as its page dates it: the month's end.
+    budget = a.get('/budget?month=2026-11').text
+    assert f'action="/buckets/{pot}/move"' in budget and 'value="2026-11-30"' in budget
+    a.post(f'/buckets/{pot}/move', data={'amount': '500', 'as_spent': 'true', 'on': '2026-11-30'})
+    # Put in by hand for next week: not there until then.
+    a.post(f'/buckets/{pot}/move', data={'amount': '100', 'on': '2026-10-08'})
+
+    # What it holds, what the budget and the account say it holds and the
+    # most to take out all agree: $505, the put-aside in, next week's not.
+    page = a.get(f'/buckets/{pot}').text
+    assert '$505.00' in page and '$605.00' not in page and 'held from then' in page
+    assert 'holding $505.00' in a.get('/budget').text
+    assert '$505.00' in a.get(f'/accounts/{main}').text
+    resp = a.post(f'/buckets/{pot}/move', data={'amount': '506', 'direction': 'out'})
+    assert 'Upkeep%20holds%20%24505.00%2C%20so' in resp.headers['set-cookie']
+    a.post(f'/buckets/{pot}/move', data={'amount': '505', 'direction': 'out'})
+    with env.db() as db:
+        out = db.execute(
+            select(Transaction).where(Transaction.amount_cents == -505_00)
+        ).scalar_one()
+        assert out.account_id == main
+    # Next week's $100 can be taken out from its day.
+    resp = a.post(f'/buckets/{pot}/move', data={'amount': '100', 'direction': 'out'})
+    assert 'Upkeep%20holds%20%240.00%2C%20so' in resp.headers['set-cookie']
+    a.post(f'/buckets/{pot}/move', data={'amount': '100', 'direction': 'out', 'on': '2026-10-08'})
+    assert _held(env, pot) == 0

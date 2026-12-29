@@ -157,7 +157,7 @@ def save_payment(
         q = _quarter(quarter)
         goal, acct = _source(db, user, paid_from)
         if goal is not None:
-            room = taxes.goal_room(db, user, goal, row)
+            room = taxes.goal_room(db, user, goal, row, day, today)
             if cents > room:
                 raise FormError(
                     f'{goal.name} holds {fmt(max(0, room))}, so that is the most to take out'

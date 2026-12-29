@@ -153,7 +153,7 @@ def view(db: Session, user: User, today: date, tax_dir: Path | None = None) -> T
     goal = goals.tax_goal(db, user)
     goal_cents = 0
     if goal is not None and goal.account_id not in ids:
-        goal_cents = max(0, goals.held(db, user).get(goal.id, 0))
+        goal_cents = max(0, goals.held_on(db, user, today).get(goal.id, 0))
     return TaxView(
         year,
         ytd,
@@ -225,14 +225,15 @@ def taken_from(db: Session, user: User, row: TaxPayment) -> Goal | Account | Non
     return db.get(Account, txn.account_id) if txn is not None else None
 
 
-def goal_room(db: Session, user: User, goal: Goal, row: TaxPayment | None) -> int:
-    """The most a BAS payment can take out of `goal`: what it holds, and what
-    this payment took out of it already."""
-    room = goals.held(db, user).get(goal.id, 0)
+def goal_room(
+    db: Session, user: User, goal: Goal, row: TaxPayment | None, day: date, today: date
+) -> int:
+    """The most a BAS payment on `day` can take out of `goal`: what it can
+    spare then, as a take-out from the bucket would be (`goals.spare`), with
+    what this payment took out of it already back in."""
     move = maybe_owned(db, GoalMove, row.goal_move_id if row else None, user)
-    if move is not None and move.goal_id == goal.id:
-        room -= move.amount_cents
-    return room
+    mine = move.id if move is not None and move.goal_id == goal.id else None
+    return goals.spare(db, user, goal, max(day, today), ignore=mine)
 
 
 def new_payment(
