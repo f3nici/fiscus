@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from fiscus.clock import Clock, utcnow_naive
@@ -57,17 +57,44 @@ def held(
     return {gid: int(total) for gid, total in db.execute(q)}
 
 
-def spare(db: Session, user: User, goal: Goal, day: date) -> int:
+def held_on(db: Session, user: User, day: date, *, ignore: int | None = None) -> dict[int, int]:
+    """What each goal holds on `day`: its moves dated to then, and every
+    put-aside from a budget line whatever its date. Money put in later is not
+    there yet, but a put-aside is money already in the account that a later
+    budget month pays for, so it is there as soon as it is put in. `ignore`
+    leaves one move out."""
+    q = (
+        select(GoalMove.goal_id, func.sum(GoalMove.amount_cents))
+        .where(
+            GoalMove.user_id == user.id,
+            or_(GoalMove.date <= day, GoalMove.spend_id.is_not(None)),
+        )
+        .group_by(GoalMove.goal_id)
+    )
+    if ignore is not None:
+        q = q.where(GoalMove.id != ignore)
+    return {gid: int(total) for gid, total in db.execute(q)}
+
+
+def spare(db: Session, user: User, goal: Goal, day: date, *, ignore: int | None = None) -> int:
     """What a goal can give out on `day`: the least it holds that day or any
     day after, so money put in later is not there yet and money taken out
     later stays spoken for."""
-    total = least = held(db, user, as_of=day).get(goal.id, 0)
+    total = least = held_on(db, user, day, ignore=ignore).get(goal.id, 0)
     later = (
         select(func.sum(GoalMove.amount_cents))
-        .where(GoalMove.user_id == user.id, GoalMove.goal_id == goal.id, GoalMove.date > day)
+        .where(
+            GoalMove.user_id == user.id,
+            GoalMove.goal_id == goal.id,
+            GoalMove.date > day,
+            # Put-asides are counted already.
+            GoalMove.spend_id.is_(None),
+        )
         .group_by(GoalMove.date)
         .order_by(GoalMove.date)
     )
+    if ignore is not None:
+        later = later.where(GoalMove.id != ignore)
     for (cents,) in db.execute(later):
         total += int(cents)
         least = min(least, total)
@@ -229,7 +256,7 @@ def set_held(
     db: Session, clock: Clock, user: User, goal: Goal, cents: int, day: date
 ) -> GoalMove | None:
     """Make the goal hold `cents` today, by a move of the difference."""
-    diff = cents - held(db, user).get(goal.id, 0)
+    diff = cents - held_on(db, user, day).get(goal.id, 0)
     if diff == 0:
         return None
     return move(db, clock, user, goal, diff, day, f'Set to {fmt(cents)}')
@@ -265,7 +292,7 @@ def views(
 ) -> list[GoalView]:
     start, _end = budgeting.period(db, user, today)
     first = budgeting.start_day(db, user)
-    now = held(db, user)
+    now = held_on(db, user, today)
     before = held(db, user, as_of=start - timedelta(days=1))
     out = []
     for g in goals(db, user, include_archived=include_archived):
@@ -280,11 +307,11 @@ def views(
     return out
 
 
-def held_outside(db: Session, user: User, accounts: list[Account]) -> int:
-    """What open goals kept aside hold, in `accounts` or in no account: money
-    that is in the accounts but not free to spend."""
+def held_outside(db: Session, user: User, accounts: list[Account], today: date) -> int:
+    """What open goals kept aside hold today, in `accounts` or in no account:
+    money that is in the accounts but not free to spend."""
     ids = {a.id for a in accounts}
-    now = held(db, user)
+    now = held_on(db, user, today)
     # A goal below nothing (taken out past what it held) frees nothing extra.
     return sum(
         max(0, now.get(g.id, 0))

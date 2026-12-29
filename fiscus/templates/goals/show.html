@@ -164,7 +164,7 @@
         <li>
           <span class="grow">
             <span class="title">{{ 'Put in' if m.amount_cents > 0 else 'Taken out' }}{% if m.note %} · {{ m.note }}{% endif %}</span>
-            <span class="text-xs muted">{{ m.date | d('dm') }}{% if m.spend_id %} · spent from the budget{% endif %}</span>
+            <span class="text-xs muted">{{ m.date | d('dm') }}{% if m.spend_id %} · spent from the budget{% elif m.date > today %} · held from then{% endif %}</span>
           </span>
           <span class="num {{ 'neg' if m.amount_cents < 0 else '' }}">{{ m.amount_cents | money }}</span>
           <form class="inline" method="post" action="/buckets/{{ goal.id }}/moves/{{ m.id }}/delete" data-confirm="{{ 'Remove this entry? Its spend on the budget goes too.' if m.spend_id else 'Remove this entry?' }}">

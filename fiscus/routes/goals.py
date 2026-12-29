@@ -279,9 +279,7 @@ def add_move(
         held = service.spare(db, user, goal, day)
         if cents > held:
             verb = (
-                'holds'
-                if held == service.held(db, user, as_of=day).get(goal.id, 0)
-                else 'can spare'
+                'holds' if held == service.held_on(db, user, day).get(goal.id, 0) else 'can spare'
             )
             on = f' on {day.strftime("%d %b")}' if day != c.clock.today() else ''
             return redirect(

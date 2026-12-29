@@ -346,7 +346,7 @@ def free_to_spend(
         accounts = ledger.accounts(db, user)
     accts = [a for a in accounts if not a.is_set_aside]
     counted = [a.id for a in accts if a.id in base.accounts]
-    held = goals.held_outside(db, user, accts)
+    held = goals.held_outside(db, user, accts, today)
     to_spend = still_to_spend(db, user, today, len(base.dates) - 1)
     cash = [sum(base.accounts[a][i] for a in counted) - held for i in range(len(base.dates))]
     days = [c - t for c, t in zip(cash, to_spend, strict=True)]

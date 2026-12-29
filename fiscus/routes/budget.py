@@ -57,7 +57,7 @@ def budget_page(
     # Money that can be spent: not the tax set-aside, not a loan offset's job to
     # guess, and not what goals keep aside inside the accounts.
     spend_accts = [a for a in accts if not a.is_set_aside]
-    in_goals = goals.held_outside(db, user, spend_accts)
+    in_goals = goals.held_outside(db, user, spend_accts, today)
     spendable = sum(bal.get(a.id, 0) for a in spend_accts) - in_goals
     loan_lines = loans.budget_lines(db, user, start, end, today)
     summary = budgeting.summary(
@@ -88,7 +88,7 @@ def budget_page(
             'loan_lines': loan_lines,
             'in_goals': in_goals,
             'goal_for': goals.by_category(db, user),
-            'goal_held': goals.held(db, user),
+            'goal_held': goals.held_on(db, user, today),
             'due': budgeting.due_checks(db, user, rows, start, today),
             # A mortgage line of its own would count the loan twice.
             'doubled': {
