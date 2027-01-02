@@ -5,14 +5,14 @@
 # tested. Runs as an unprivileged user; /data is the only writable place.
 # The base image is pinned by digest; Dependabot proposes each new one.
 
-FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS build
+FROM python:3.12-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS build
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_NO_CACHE_DIR=1
 COPY requirements.lock /tmp/requirements.lock
 RUN python -m venv /venv \
     && /venv/bin/pip install --require-hashes --no-deps -r /tmp/requirements.lock \
     && /venv/bin/pip uninstall --yes pip
 
-FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+FROM python:3.12-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
 ARG BUILD_HASH=local
 LABEL org.opencontainers.image.title="Fiscus" \
       org.opencontainers.image.source="https://github.com/f3nici/fiscus" \
