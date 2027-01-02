@@ -147,28 +147,26 @@ def still_to_spend(
 
 @dataclass(frozen=True)
 class MonthAhead:
-    """A budget month as the forecast sees it (D91): what is free at its end
-    and the least the accounts hold, after buckets, on any day of it."""
+    """A budget month as the forecast sees it (D91, D97): what is free at its
+    end and the least Free to spend is on any day of it."""
 
     start: date
     end: date
     free_end_cents: int  # Free to spend on its last day
-    low_cents: int  # the accounts after buckets at their lowest in it
-    low_day: date  # the first day they are that low
+    low_cents: int  # Free to spend at its lowest in it
+    low_day: date  # the first day it is that low
 
     @property
     def short(self) -> bool:
-        """The accounts go below nothing: something falls due before the pay
-        that covers it."""
+        """Free to spend goes below nothing: the budget cannot be kept from
+        what the accounts hold that day."""
         return self.low_cents < 0
 
 
-def months_ahead(
-    dates: list[date], free: list[int], cash: list[int], start_day: int
-) -> list[MonthAhead]:
+def months_ahead(dates: list[date], free: list[int], start_day: int) -> list[MonthAhead]:
     """Each budget month the forecast reaches the end of, the one under way
-    from today. `free` is Free to spend each day, `cash` the accounts the
-    budget counts less what buckets keep aside, both one a day of `dates`."""
+    from today. `free` is Free to spend, one a day of `dates`. A month's
+    lowest counts its whole budget coming off as it starts (D97)."""
     out: list[MonthAhead] = []
     i = 0
     while i < len(dates):
@@ -178,8 +176,8 @@ def months_ahead(
             j += 1
         if dates[j] < end:
             break  # the forecast stops inside it
-        low = min(range(i, j + 1), key=lambda k: (cash[k], k))
-        out.append(MonthAhead(start, end, free[j], cash[low], dates[low]))
+        low = min(range(i, j + 1), key=lambda k: (free[k], k))
+        out.append(MonthAhead(start, end, free[j], free[low], dates[low]))
         i = j + 1
     return out
 

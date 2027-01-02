@@ -41,9 +41,17 @@ the `VERSION` file. Releases up to 1.9.0 are listed on the
   with "You already have ... with that name". Names that already clash are
   kept, the later ones numbered " (2)", " (3)" (migration 0043).
 - `TZ` sets the time zone when `FISCUS_TIMEZONE` is not set.
+- The budget no longer shows the Months ahead card. A month still to come
+  keeps Free at month end in place of Free in accounts now.
+- Lowest, for a month to come, is the least Free to spend is in the month,
+  counting its whole budget coming off as it starts, not what the accounts
+  hold.
 
 ### Fixed
 
+- The calendar's Today button stays on one line on a phone, instead of
+  wrapping a letter to a line beside the month's name.
+- The calendar's Week, Day and Agenda buttons have their dividers again.
 - A bucket topped up from a budget month still to come now lets that money
   be taken out straight away, as its Holds says. Money put in by hand for a
   later day counts from that day everywhere, not only when taking out.

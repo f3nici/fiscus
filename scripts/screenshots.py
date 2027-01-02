@@ -67,6 +67,7 @@ REVIEW = [
     ('budget', '/budget'),
     ('forecast', '/forecast'),
     ('buckets', '/buckets'),
+    ('calendar', '/calendar'),
     ('settings', '/settings'),
 ]
 # Balances as typed in from the banking app, so the offset has a history.

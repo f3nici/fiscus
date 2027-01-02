@@ -328,7 +328,6 @@ class Free:
     days: list[int]
     goals_held: int
     to_spend: int  # today's, the budget page's Still to spend
-    cash: list[int]  # the accounts it counts less what buckets keep aside
 
 
 def free_to_spend(
@@ -350,7 +349,7 @@ def free_to_spend(
     to_spend = still_to_spend(db, user, today, len(base.dates) - 1)
     cash = [sum(base.accounts[a][i] for a in counted) - held for i in range(len(base.dates))]
     days = [c - t for c, t in zip(cash, to_spend, strict=True)]
-    return Free(days, held, to_spend[0], cash)
+    return Free(days, held, to_spend[0])
 
 
 def months_ahead(
@@ -366,7 +365,7 @@ def months_ahead(
         months += 1
     result = base(db, clock, user, months)
     free = free_to_spend(db, user, today, result, accounts)
-    found = _months_ahead(result.dates, free.days, free.cash, budgeting.start_day(db, user))
+    found = _months_ahead(result.dates, free.days, budgeting.start_day(db, user))
     return [m for m in found if m.start <= last]
 
 

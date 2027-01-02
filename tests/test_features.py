@@ -2013,8 +2013,8 @@ def test_a_bill_due_more_than_a_year_out_shows_its_date(env: Env) -> None:
 
 
 def test_months_ahead_on_the_budget(env: Env) -> None:
-    """Each budget month ahead says what is free at its end and how low the
-    accounts go in it (D91): pay that arrives after a bill shows as short."""
+    """Each budget month ahead says what is free at its end and the lowest
+    Free to spend goes in it, its budget coming off as it starts (D91, D97)."""
     alex = env.user('alex')
     a = env.login(alex)
     acct = make_account(a, opening='1000')
@@ -2040,29 +2040,25 @@ def test_months_ahead_on_the_budget(env: Env) -> None:
         ahead = forecasting.months_ahead(db, env.clock, u, date(2027, 1, 1))
     assert [m.start for m in ahead] == [date(2026, m, 1) for m in (10, 11, 12)] + [date(2027, 1, 1)]
     october, november = ahead[0], ahead[1]
-    # The rent leaves on the 5th and groceries every day, until the first pay
-    # on the 16th.
-    assert october.short and october.low_day == date(2026, 10, 15)
-    assert not november.short
-    # Free at the end is the forecast's Free to spend on the month's last day.
-    free = dict(
-        zip(*(chart_data(a.get('/forecast').text)[k] for k in ('dates', 'free')), strict=True)
-    )
+    # The rent and the month's groceries are still to spend before the first
+    # pay on the 16th: Free to spend is below nothing.
+    assert october.short
+    # Free at the end and the lowest are the forecast's Free to spend: on the
+    # month's last day, and at its least in the month (the first such day).
+    chart = chart_data(a.get('/forecast').text)
+    free = dict(zip(chart['dates'], chart['free'], strict=True))
     assert november.free_end_cents == free['2026-11-30']
     assert october.free_end_cents == free['2026-10-31']
+    for m in (october, november):
+        days = [(v, d) for d, v in free.items() if m.start.isoformat() <= d <= m.end.isoformat()]
+        low, day = min(days)
+        assert (m.low_cents, m.low_day.isoformat()) == (low, day)
 
-    page = a.get('/budget').text
-    table = page[page.index('id="ahead"') :]
-    assert 'Rest of this month' in table
-    assert 'href="/budget?month=2026-11">1 Nov to 30 Nov 2026</a>' in table
-    assert 'href="/budget?month=2027-01">' in table
-    assert (
-        '<td class="num neg" data-label="Lowest point">'
-        f'<span class="num">{fmt(october.low_cents)}</span> on 15 Oct</td>' in table
-    )
+    # No months ahead card on the budget (D97).
+    assert 'id="ahead"' not in a.get('/budget').text
     # A month to come leads with the estimate where Free in accounts now was.
     nov = a.get('/budget?month=2026-11').text
-    assert 'id="ahead"' not in nov and 'Free in accounts now</div>' not in nov
+    assert 'Free in accounts now</div>' not in nov
     assert 'Free at month end' in nov and fmt(november.free_end_cents) in nov
     assert f'Lowest {fmt(november.low_cents)} on {november.low_day.day} Nov' in nov
     # A month gone by has no forecast, and nor does one past 24 months.

@@ -411,11 +411,11 @@ def test_passkey_signup_browse_and_offline(server: tuple[str, Any], browser: Any
         }""")
         assert not wide, (path, wide)
 
-    # The budget's months ahead (D91): this month and three more, each opening
-    # its budget month, where the estimate stands in for Free in accounts now.
+    # No months ahead card (D97); a month to come has the estimate where Free
+    # in accounts now is.
     page.goto(f'{base}/budget')
-    assert page.locator('#ahead tbody tr').count() == 4
-    page.click('#ahead tbody tr:nth-child(2) a')
+    assert page.locator('#ahead').count() == 0
+    page.click('a[aria-label="Next budget month"]')
     page.wait_for_selector('.stat:has-text("Free at month end") .pill-estimate')
 
     # Narrow screen: the calendar opens on the month, as it does on a wide one.
@@ -423,6 +423,14 @@ def test_passkey_signup_browse_and_offline(server: tuple[str, Any], browser: Any
     page.wait_for_selector('#cal[data-view="month"]')
     page.wait_for_timeout(300)
     assert page.get_attribute('#cal', 'data-view') == 'month'
+    # Today stays on one line beside the title, down to a 360px phone.
+    for width in (390, 360):
+        page.set_viewport_size({'width': width, 'height': 844})
+        today_btn = page.locator('.vuecal__today-btn span.default').bounding_box()
+        assert today_btn is not None and today_btn['height'] < 40, (width, today_btn)
+        bar = page.locator('.vuecal__title-bar').bounding_box()
+        assert bar is not None and bar['height'] <= 56, (width, bar)
+    page.set_viewport_size({'width': 390, 'height': 844})
     # The forecast chart drew, with the trend and Free to spend (less the $150
     # the Japan trip goal keeps aside and what is still budgeted).
     page.goto(f'{base}/forecast')

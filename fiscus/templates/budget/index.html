@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, budget_meter, help, titled, figure, sheet, more_menu, category_options, estimate, money_cell %}
+{% from "_macros.html" import icon, budget_meter, help, titled, figure, sheet, more_menu, category_options, estimate %}
 {% block title %}Budget{% endblock %}
 {% block content %}
   {% set back = '/budget?month=' ~ start.strftime('%Y-%m') %}
@@ -48,7 +48,7 @@
           <div class="value {{ 'neg' if spendable - summary.to_spend_cents < 0 else 'pos' }}">{{ (spendable - summary.to_spend_cents) | money }}</div>
           <span class="text-sm glue"><a href="/accounts">Update balances</a>{% call help('free-now', 'About free in accounts now') %}{{ spendable | money }} in accounts{% if in_goals %} (after {{ in_goals | money }} kept in <a href="/buckets">buckets</a>){% endif %}, less what is still to spend.{% endcall %}</span>
         {% elif this_ahead %}
-          <div class="label">{% call titled('Free at month end', 'free-end', 'About free at month end') %}What the forecast has free in your accounts on {{ end | d('dm') }}, after buckets and what is left of this budget, if you keep to it: Free in accounts now as it would be that day. It counts pay on its paydays, bills and repayments on their due dates and each line spent a little each day.<span class="p">Lowest is the least your accounts hold, after buckets, on any day of the month. Below nothing means a bill or repayment falls due before the pay that covers it.</span>{% endcall %}</div>
+          <div class="label">{% call titled('Free at month end', 'free-end', 'About free at month end') %}What the forecast has free in your accounts on {{ end | d('dm') }}, after buckets and what is left of this budget, if you keep to it: Free in accounts now as it would be that day. It counts pay on its paydays, bills and repayments on their due dates and each line spent a little each day.<span class="p">Lowest is the least Free to spend is on any day of the month. It counts the whole month's budget coming off as the month starts, so it is often the first day. Below nothing means the accounts that day hold less than the budget still to spend.</span>{% endcall %}</div>
           <div class="value {{ 'neg' if this_ahead.free_end_cents < 0 else 'pos' }}">{{ this_ahead.free_end_cents | money }}</div>
           <span class="text-sm{{ ' neg' if this_ahead.short else '' }}">Lowest {{ this_ahead.low_cents | money }} on {{ this_ahead.low_day | d('dm') }}</span>
           {{ estimate() }}
@@ -62,26 +62,6 @@
       </div>
     </div>
   </section>
-
-  {% if ahead %}
-    <section class="card mt" id="ahead">
-      <div class="card-head"><h2>{% call titled('Months ahead', 'ahead', 'About months ahead') %}What the forecast has for each budget month, if you keep to the budget. It counts pay on its paydays, bills and repayments on their due dates and each line spent a little each day.<span class="p">Free at the end is what is left over when the month ends, after buckets: Free in accounts now as it would be on its last day. Lowest point is the least your accounts hold, after buckets, on any day of the month. Below nothing means a bill or repayment falls due before the pay that covers it, so it would come out of a bucket or overdraw an account.</span>{% endcall %} {{ estimate() }}</h2><a class="aside" href="/forecast">Forecast</a></div>
-      <div class="table-wrap">
-        <table class="stack-table cols-3 ahead-table">
-          <thead><tr><th>Budget month</th><th class="num">Free at the end</th><th class="num">Lowest point</th></tr></thead>
-          <tbody>
-            {% for m in ahead %}
-              <tr>
-                <td>{% if m.start == start %}Rest of this month{% else %}<a href="/budget?month={{ m.start.strftime('%Y-%m') }}">{{ m.start | d('dm') }} to {{ m.end | d }}</a>{% endif %}</td>
-                <td class="num{{ ' neg' if m.free_end_cents < 0 else '' }}" data-label="Free at the end">{{ money_cell(m.free_end_cents) }}</td>
-                <td class="num{{ ' neg' if m.short else '' }}" data-label="Lowest point">{{ money_cell(m.low_cents) }} on {{ m.low_day | d('dm') }}</td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  {% endif %}
 
   {% if spend_cats %}
     {% call sheet('spend-sheet', 'Take off a budget') %}{% include "budget/_spend.html" %}{% endcall %}
