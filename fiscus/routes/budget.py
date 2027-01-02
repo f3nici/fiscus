@@ -66,13 +66,12 @@ def budget_page(
         loan_cents=sum(x.budget_cents for x in loan_lines),
         loan_paid_cents=sum(x.paid_cents for x in loan_lines),
     )
-    # The months ahead as the forecast sees them (D91): this one and the next
-    # three beside the month under way, the month shown when it is to come.
-    ahead: list[MonthAhead] = []
-    if accts and end >= today:
-        through = recurrence.add_months(start, 3) if start <= today else start
-        ahead = forecasting.months_ahead(db, c.clock, user, through, accts)
-    this_ahead = next((m for m in ahead if m.start == start), None)
+    # A month to come as the forecast sees it (D91, D97): free at its end and
+    # the lowest Free to spend goes in it, where Free in accounts now would be.
+    this_ahead: MonthAhead | None = None
+    if accts and start > today:
+        ahead = forecasting.months_ahead(db, c.clock, user, start, accts)
+        this_ahead = next((m for m in ahead if m.start == start), None)
     cats = ledger.categories(db, user)
     # A line's entries this month sit in its Edit panel, to put a mistake right.
     spends: dict[int, list[BudgetSpend]] = {}
@@ -111,7 +110,6 @@ def budget_page(
             'spent_from': budgeting.spent_from(db, user, start, end),
             'put_aside': goals.put_aside_spends(db, user),
             'spendable': spendable,
-            'ahead': ahead if start <= today else [],
             'this_ahead': this_ahead,
             'to_come': start > today,
             'has_accounts': bool(accts),

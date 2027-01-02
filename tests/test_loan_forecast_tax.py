@@ -352,33 +352,33 @@ def test_months_ahead_free_at_each_end_and_the_lowest_day() -> None:
     # Budget months from the 15th; today is 10 October, inside 15 Sep to 14 Oct.
     today = date(2026, 10, 10)
     dates = [today + timedelta(days=i) for i in range(70)]
-    # Free steps down when a budget month starts and up when pay comes in.
-    free = [1_000_00 - (2_000_00 if d.day >= 15 or d.month == 12 else 0) for d in dates]
-    # Rent leaves on each budget month's first day, pay arrives on the 1st.
-    cash = []
-    held = 3_000_00
+    # Free to spend drops by the budget as a budget month starts and comes
+    # back up when pay lands on the 1st; December's pay is too small.
+    free = []
+    level = 1_000_00
     for d in dates:
         if d.day == 15:
-            held -= 2_500_00
+            level -= 2_500_00
         if d.day == 1:
-            held += 1_800_00
-        cash.append(held)
-    rows = months_ahead(dates, free, cash, 15)
+            level += 2_500_00 if d.month != 12 else 300_00
+        free.append(level)
+    rows = months_ahead(dates, free, 15)
     # 10 to 14 Oct, 15 Oct to 14 Nov, 15 Nov to 14 Dec; the last is cut short.
     assert [(m.start, m.end) for m in rows] == [
         (date(2026, 9, 15), date(2026, 10, 14)),
         (date(2026, 10, 15), date(2026, 11, 14)),
         (date(2026, 11, 15), date(2026, 12, 14)),
     ]
-    assert rows[0].low_cents == 3_000_00 and rows[0].low_day == today
+    assert rows[0].low_cents == 1_000_00 and rows[0].low_day == today
     assert not rows[0].short
-    # Rent on the 15th before pay on 1 November: short from the first day.
-    assert rows[1].low_cents == 500_00 and rows[1].low_day == date(2026, 10, 15)
-    assert rows[2].low_cents == -200_00 and rows[2].low_day == date(2026, 11, 15)
-    assert rows[2].short
+    # The lowest is the month's first day, its whole budget still to come.
+    assert rows[1].low_cents == -1_500_00 and rows[1].low_day == date(2026, 10, 15)
+    assert rows[1].short
     assert rows[1].free_end_cents == 1_000_00
-    assert rows[2].free_end_cents == -1_000_00
-    assert months_ahead([], [], [], 1) == []
+    # Again on 15 November, and still under on its last day.
+    assert rows[2].low_cents == -1_500_00 and rows[2].low_day == date(2026, 11, 15)
+    assert rows[2].free_end_cents == -1_200_00
+    assert months_ahead([], [], 1) == []
 
 
 def test_fractional_daily_spending_carries() -> None:
